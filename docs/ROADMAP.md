@@ -63,8 +63,8 @@
 - [x] 增加 pytest 配置
 - [x] 测试 geometry_utils 的角度计算、可见度判断、中点计算
 - [x] 测试 SQLite 存储层的创建、完成、失败和历史列表逻辑
-- [x] 测试 SquatStrategy 的核心通过/失败场景
-- [ ] 测试 DeadliftStrategy、PushUpStrategy 等更多核心策略
+- [x] 测试 SquatStrategy、DeadliftStrategy、PushUpStrategy 的核心通过/失败场景
+- [ ] 测试更多动作策略，如 BenchPressStrategy、PullUpStrategy、BicepCurlStrategy
 - [ ] 建立小型评测视频集目录规范
 - [ ] 增加 scripts/evaluate_dataset.py 批量评测脚本
 - [ ] 输出按动作和错误类型聚合的评测结果
