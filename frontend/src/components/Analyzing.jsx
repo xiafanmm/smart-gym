@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Activity } from 'lucide-react';
 
 const Analyzing = () => {
     const { videoId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const [progress, setProgress] = useState(0);
     const [statusText, setStatusText] = useState('Extracting frames...');
 
@@ -24,7 +25,7 @@ const Analyzing = () => {
                     if (data.progress > 70) setStatusText('Evaluating posture...');
                 } else if (data.status === 'completed') {
                     clearInterval(intervalId);
-                    navigate(`/dashboard/${videoId}`);
+                    navigate(`/dashboard/${videoId}`, { replace: true, state: location.state });
                 } else if (data.status === 'failed') {
                     clearInterval(intervalId);
                     alert('Analysis failed');
@@ -40,7 +41,7 @@ const Analyzing = () => {
         checkStatus();
 
         return () => clearInterval(intervalId);
-    }, [videoId, navigate]);
+    }, [videoId, navigate, location.state]);
 
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-8">

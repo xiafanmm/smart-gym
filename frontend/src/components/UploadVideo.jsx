@@ -60,7 +60,7 @@ const UploadVideo = () => {
             const response = await fetch('/api/upload', { method: 'POST', body: formData });
             if (!response.ok) throw new Error('Upload failed');
             const data = await response.json();
-            navigate(`/analyzing/${data.video_id}`);
+            navigate(`/analyzing/${data.video_id}`, { state: { from: '/upload' } });
         } catch (err) {
             setError(err.message || 'An error occurred during upload.');
             setUploading(false);

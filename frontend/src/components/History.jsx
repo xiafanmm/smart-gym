@@ -108,6 +108,7 @@ const HistoryRow = ({ item }) => {
                 {(isCompleted || isProcessing) ? (
                     <Link
                         to={target}
+                        state={{ from: '/history' }}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-300"
                         title={isCompleted ? '查看报告' : '查看进度'}
                     >

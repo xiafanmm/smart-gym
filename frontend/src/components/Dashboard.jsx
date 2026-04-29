@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Award, Loader2, Bot, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
 import AICoachChat from './AICoachChat';
@@ -37,6 +37,8 @@ const MetricCard = ({ metric }) => {
 
 const Dashboard = () => {
     const { videoId } = useParams();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [reportData, setReportData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -79,14 +81,22 @@ const Dashboard = () => {
 
     const summaryMetrics = (reportData.metrics || []).filter(m => m.status === '—');
     const keyMetrics = (reportData.metrics || []).filter(m => m.status !== '—');
+    const handleBack = () => {
+        navigate(location.state?.from || '/history');
+    };
 
     return (
         <div className="flex flex-col gap-8 pb-20 mt-4">
             {/* Header */}
             <div className="flex items-center gap-4 border-b border-slate-800 pb-6">
-                <Link to="/" className="p-2 border border-slate-700 bg-slate-800/50 hover:bg-slate-700 rounded-full text-slate-300 transition-colors">
+                <button
+                    type="button"
+                    onClick={handleBack}
+                    className="p-2 border border-slate-700 bg-slate-800/50 hover:bg-slate-700 rounded-full text-slate-300 transition-colors"
+                    aria-label="返回上一页"
+                >
                     <ArrowLeft size={20} />
-                </Link>
+                </button>
                 <div>
                     <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">动作智能评估报告</h2>
                     <p className="text-sm text-slate-500 flex items-center gap-2">
