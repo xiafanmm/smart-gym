@@ -28,6 +28,7 @@ gym/
 │           ├── UploadVideo.jsx    # 视频上传 + 动作类型选择
 │           ├── Analyzing.jsx      # 进度轮询
 │           ├── Dashboard.jsx      # 报告主页
+│           ├── History.jsx        # 历史报告列表
 │           ├── VideoPlayer.jsx    # 视频播放 + Canvas 骨架渲染（帧间插值）
 │           └── AICoachChat.jsx    # 多轮 AI 对话
 ├── backend/              # FastAPI 后端
@@ -69,7 +70,7 @@ gym/
 
 本项目为多人协作，涉及三个主要方向：
 
-- **前端**：React 组件开发、骨架 Canvas 渲染（帧间插值）、UI/UX 设计、进度轮询逻辑
+- **前端**：React 组件开发、历史报告列表、骨架 Canvas 渲染（帧间插值）、UI/UX 设计、进度轮询逻辑
 - **后端**：FastAPI 路由设计、异步任务调度、评估策略引擎（策略模式 + 几何计算）、数据模型、LLM Prompt 工程
 - **模型**：姿态估计算法选型与优化、动作分类模型训练、ONNX 导出与推理集成、数据集准备
 
