@@ -19,6 +19,13 @@ backend/uploads/
 backend/data/*.db
 backend/data/*.sqlite
 backend/data/*.sqlite3
+data/evaluation/manifest.json
+data/evaluation/videos/
+data/evaluation/results/
+data/evaluation/**/*.mp4
+data/evaluation/**/*.mov
+data/evaluation/**/*.MOV
+data/evaluation/**/*.webm
 *.log
 
 # Frontend dependencies and builds

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "id": "squat-good-01",
+      "video_path": "videos/squat_good_01.mp4",
+      "action_type": "深蹲",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["下蹲深度不够"]
+    },
+    {
+      "id": "squat-insufficient-depth-01",
+      "video_path": "videos/squat_insufficient_depth_01.mp4",
+      "action_type": "深蹲",
+      "label": "insufficient_depth",
+      "expected_issue_keywords": ["下蹲深度不够"]
+    },
+    {
+      "id": "deadlift-hip-rise-01",
+      "video_path": "videos/deadlift_hip_rise_01.mp4",
+      "action_type": "硬拉",
+      "label": "hip_rise",
+      "expected_issue_keywords": ["髋部抬起过快"]
+    }
+  ]
+}

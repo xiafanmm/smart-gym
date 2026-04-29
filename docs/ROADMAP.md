@@ -65,9 +65,10 @@
 - [x] 测试 SQLite 存储层的创建、完成、失败和历史列表逻辑
 - [x] 测试 SquatStrategy、DeadliftStrategy、PushUpStrategy 的核心通过/失败场景
 - [ ] 测试更多动作策略，如 BenchPressStrategy、PullUpStrategy、BicepCurlStrategy
-- [ ] 建立小型评测视频集目录规范
-- [ ] 增加 scripts/evaluate_dataset.py 批量评测脚本
-- [ ] 输出按动作和错误类型聚合的评测结果
+- [x] 建立小型评测视频集目录规范
+- [x] 增加 scripts/evaluate_dataset.py 批量评测脚本
+- [x] 输出按动作和标签聚合的评测结果
+- [ ] 采集真实评测视频并建立本地 manifest.json
 
 验收标准：
 

@@ -83,6 +83,16 @@ npm run dev
 **Q: 如何运行后端单元测试？**
 A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层和深蹲评估策略。
 
+**Q: 如何批量评测一批本地视频？**
+A: 先参考 `data/evaluation/manifest.example.json` 创建本地 `data/evaluation/manifest.json`，再进入 `backend` 运行：
+```bash
+uv run python ../scripts/evaluate_dataset.py --manifest ../data/evaluation/manifest.json
+```
+只检查清单格式时可以运行：
+```bash
+uv run python ../scripts/evaluate_dataset.py --manifest ../data/evaluation/manifest.example.json --dry-run
+```
+
 **Q: 如果报错 `504 Outdated Optimize Dep` 导致浏览器白屏？**
 A: 这是 Vite 的本地缓存过期导致。进入 `frontend`，**先关闭当前的 `npm run dev`**。运行 `rm -rf node_modules/.vite` 强删缓存包，然后再运行 `npm run dev -- --force`，即可满血复活。
 
