@@ -1,4 +1,3 @@
-import asyncio
 import uuid
 import os
 import shutil
@@ -9,6 +8,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from services.pose_service import process_video_and_extract_poses
+from services.storage_service import (
+    complete_job,
+    create_job,
+    fail_job,
+    get_job,
+    init_db,
+    list_jobs,
+    update_job_progress,
+)
 
 app = FastAPI(title="Smart Gym API")
 
@@ -24,6 +32,7 @@ app.add_middleware(
 # 确保上传目录存在
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+init_db()
 
 # 挂载静态文件目录以向前端提供视频
 app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="static_uploads")
@@ -40,6 +49,7 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
         def update_progress(p: int):
             if video_id in processing_jobs:
                 processing_jobs[video_id]["progress"] = p
+            update_job_progress(video_id, p)
 
         # 运行实际的 mediapipe 骨架提取
         poses = process_video_and_extract_poses(file_path, progress_callback=update_progress)
@@ -58,6 +68,17 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
         }
         initial_assessment = generate_initial_assessment(job_snapshot)
 
+        video_url = f"/static/uploads/{os.path.basename(file_path)}"
+        complete_job(
+            video_id=video_id,
+            poses=poses,
+            score=score,
+            issues=issues,
+            metrics=metrics,
+            initial_assessment=initial_assessment,
+            detected_action=detected_action,
+        )
+
         if video_id in processing_jobs:
             processing_jobs[video_id]["status"] = "completed"
             processing_jobs[video_id]["progress"] = 100
@@ -67,12 +88,15 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
             processing_jobs[video_id]["metrics"] = metrics
             processing_jobs[video_id]["initial_assessment"] = initial_assessment
             processing_jobs[video_id]["detected_action"] = detected_action
-            processing_jobs[video_id]["video_url"] = f"/static/uploads/{os.path.basename(file_path)}"
+            processing_jobs[video_id]["video_url"] = video_url
             
     except Exception as e:
-        print(f"Error processing video {video_id}: {e}")
+        error_message = str(e)
+        print(f"Error processing video {video_id}: {error_message}")
+        fail_job(video_id, error_message)
         if video_id in processing_jobs:
             processing_jobs[video_id]["status"] = "failed"
+            processing_jobs[video_id]["error_message"] = error_message
 
 @app.post("/api/upload")
 async def upload_video(
@@ -86,17 +110,27 @@ async def upload_video(
     # 在本地保存视频
     ext = os.path.splitext(video.filename)[1]
     if not ext: ext = ".mp4"
-    file_path = os.path.join(UPLOAD_DIR, f"{video_id}{ext}")
+    stored_filename = f"{video_id}{ext}"
+    file_path = os.path.join(UPLOAD_DIR, stored_filename)
+    video_url = f"/static/uploads/{stored_filename}"
 
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(video.file, buffer)
+
+    create_job(
+        video_id=video_id,
+        original_filename=video.filename or "",
+        stored_filename=stored_filename,
+        action_type=action_type,
+        video_url=video_url,
+    )
 
     # 初始化任务进度追踪
     processing_jobs[video_id] = {
         "status": "processing",
         "progress": 0,
         "action_type": action_type,
-        "video_url": "",
+        "video_url": video_url,
         "poses": []
     }
 
@@ -107,20 +141,23 @@ async def upload_video(
 
 @app.get("/api/process/status/{video_id}")
 async def get_process_status(video_id: str):
-    job = processing_jobs.get(video_id)
+    job = processing_jobs.get(video_id) or get_job(video_id)
     if not job:
-        return {"status": "failed", "message": "Video not found"}
+        return {"status": "failed", "progress": 0, "message": "Video not found"}
         
     # 仅返回状态的元信息（不要每秒向前端发送庞大的骨骼坐标列表）
-    return {
+    payload = {
         "status": job["status"],
         "progress": job.get("progress", 0)
     }
+    if job["status"] == "failed":
+        payload["message"] = job.get("error_message") or "Video processing failed"
+    return payload
 
 @app.get("/api/video/{video_id}/report")
 async def get_video_report(video_id: str):
     # 返回完整的评估和骨骼坐标数据
-    job = processing_jobs.get(video_id)
+    job = get_job(video_id) or processing_jobs.get(video_id)
     if not job or job["status"] != "completed":
         return {"error": "Report not ready or missing"}
     
@@ -134,15 +171,19 @@ async def get_video_report(video_id: str):
         "detected_action": job.get("detected_action", "Unknown")
     }
 
+@app.get("/api/videos/history")
+async def get_video_history(limit: int = 50):
+    return {"items": list_jobs(limit=limit)}
+
 class ChatRequest(BaseModel):
     chat_history: list[dict[str, str]]
 
 @app.post("/api/video/{video_id}/chat")
 async def chat_with_coach(video_id: str, request: ChatRequest):
-    if video_id not in processing_jobs:
+    job = get_job(video_id) or processing_jobs.get(video_id)
+    if not job:
         raise HTTPException(status_code=404, detail="Video report not found")
-        
-    job = processing_jobs[video_id]
+
     if job["status"] != "completed":
         raise HTTPException(status_code=400, detail="Video analysis not complete yet")
         

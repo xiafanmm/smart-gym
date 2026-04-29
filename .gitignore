@@ -16,6 +16,9 @@ backend/.env
 
 # Generated runtime data
 backend/uploads/
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/*.sqlite3
 *.log
 
 # Frontend dependencies and builds

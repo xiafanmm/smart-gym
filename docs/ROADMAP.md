@@ -43,12 +43,12 @@
 
 目标：把项目从一次性 demo 变成可重复访问的系统。
 
-- [ ] 引入 SQLite
-- [ ] 设计 videos、analysis_reports、chat_messages 等基础表
-- [ ] 保存上传任务状态、评分、issues、metrics、AI 点评
-- [ ] 报告页支持刷新后重新打开
+- [x] 引入 SQLite
+- [x] 设计 analysis_jobs 基础表
+- [x] 保存上传任务状态、评分、issues、metrics、AI 点评
+- [x] 报告接口支持从数据库恢复已完成报告
 - [ ] 前端增加历史报告列表
-- [ ] 后端失败任务记录具体错误原因
+- [x] 后端失败任务记录具体错误原因
 
 验收标准：
 

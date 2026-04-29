@@ -13,7 +13,7 @@
 | 层级 | 技术栈 | 说明 |
 |------|--------|------|
 | 前端 | React 18 + Vite + Tailwind CSS | 组件化 UI，暗色主题 |
-| 后端 | FastAPI + Python 3.11 | 异步 REST API，内存状态存储 |
+| 后端 | FastAPI + Python 3.11 + SQLite | 异步 REST API，视频分析结果持久化 |
 | 模型/CV | MediaPipe PoseLandmarker (Lite) + ONNX Runtime | 33 关键点骨架提取 + 动作分类 |
 | LLM | 通义千问 qwen-turbo（OpenAI 兼容 API，通过 yunwu.ai 代理） | AI 教练对话 |
 
@@ -38,6 +38,7 @@ gym/
 │       ├── evaluation_strategies.py  # 策略模式评估引擎（13 种动作策略类）
 │       ├── geometry_utils.py         # 几何计算（三点夹角等）
 │       ├── action_classifier.py      # ONNX 动作分类器（当前为降级模式）
+│       ├── storage_service.py        # SQLite 任务与报告持久化
 │       └── llm_service.py           # 通义千问集成（初始点评 + 多轮对话）
 ├── training/             # 模型训练相关
 │   ├── stgcn_custom.py       # MMAction2 ST-GCN 训练配置（可能弃用）
@@ -49,6 +50,7 @@ gym/
 
 - **策略模式**：`BaseActionStrategy` 抽象基类，13 个具体策略子类（深蹲、硬拉、卧推等），通过 `STRATEGY_MAP` 动态选择
 - **异步处理**：视频上传后立即返回 `video_id`，后台 BackgroundTasks 处理，前端轮询 `/status`
+- **SQLite 持久化**：任务状态、评分报告、骨架数据、错误信息落库，后端重启后仍可访问历史报告
 - **规则引擎 + LLM 联合**：规则引擎输出结构化 metrics/issues，LLM 基于结构化数据生成自然语言点评（避免将原始坐标喂给 LLM）
 - **EMA 平滑**：α=0.4 的指数移动平均 + 低置信度帧冻结，消除 MediaPipe 检测噪声
 - **Rep 计数**：均值过零点法估算动作次数
@@ -61,6 +63,7 @@ gym/
 | GET | `/api/process/status/{id}` | 查询处理进度 |
 | GET | `/api/video/{id}/report` | 获取完整评估报告 + 骨架数据 |
 | POST | `/api/video/{id}/chat` | AI 教练多轮对话 |
+| GET | `/api/videos/history` | 获取历史分析任务列表 |
 
 ## 小组分工维度
 
@@ -97,7 +100,7 @@ gym/
 
 ### 用户系统（待开发）
 
-需要添加注册登录模块（前端 + 后端），支持用户账户、历史评估数据持久化。当前所有状态存于内存，后端重启即丢失。
+已新增 SQLite 基础持久化，支持任务状态和报告结果落库。后续仍需要添加用户账户、历史报告前端页面、进步曲线等产品化能力。
 
 ### 其他待办
 
