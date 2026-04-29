@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Activity, AlertTriangle, History, Upload } from 'lucide-react';
 
 const Analyzing = () => {
     const { videoId } = useParams();
@@ -8,6 +8,7 @@ const Analyzing = () => {
     const location = useLocation();
     const [progress, setProgress] = useState(0);
     const [statusText, setStatusText] = useState('Extracting frames...');
+    const [failureMessage, setFailureMessage] = useState('');
 
     useEffect(() => {
         // 轮询后端获取状态
@@ -28,8 +29,7 @@ const Analyzing = () => {
                     navigate(`/dashboard/${videoId}`, { replace: true, state: location.state });
                 } else if (data.status === 'failed') {
                     clearInterval(intervalId);
-                    alert('Analysis failed');
-                    navigate('/');
+                    setFailureMessage(data.message || '视频分析失败，请检查视频是否可正常播放并重新上传。');
                 }
             } catch (err) {
                 console.error('Polling error:', err);
@@ -42,6 +42,43 @@ const Analyzing = () => {
 
         return () => clearInterval(intervalId);
     }, [videoId, navigate, location.state]);
+
+    if (failureMessage) {
+        return (
+            <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/10 text-red-400">
+                    <AlertTriangle size={34} />
+                </div>
+
+                <div className="max-w-lg">
+                    <h2 className="text-2xl font-bold text-slate-100">分析失败</h2>
+                    <p className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm leading-relaxed text-red-200">
+                        {failureMessage}
+                    </p>
+                    <p className="mt-3 text-sm text-slate-500">
+                        建议确认视频能正常播放、人物全身入镜、文件没有损坏，然后重新上传。
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-3">
+                    <Link
+                        to="/upload"
+                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
+                    >
+                        <Upload size={16} />
+                        重新上传
+                    </Link>
+                    <Link
+                        to="/history"
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-700"
+                    >
+                        <History size={16} />
+                        查看历史
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-8">
