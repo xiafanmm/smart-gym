@@ -26,3 +26,11 @@ dependencies = [
 dev = [
     "pytest>=9.0.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    ".",
+]
+testpaths = [
+    "tests",
+]
