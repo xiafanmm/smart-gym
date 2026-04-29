@@ -26,6 +26,7 @@ frontend/vite.log
 # Local editor and agent state
 .idea/
 .vscode/
+.vs/
 .ccb/
 .claude/
 
