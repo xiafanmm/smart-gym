@@ -1,0 +1,80 @@
+# Smart Gym 项目详细说明文档
+
+这份文档旨在为您汇报或梳理项目结构和工作流程提供参考。
+
+## 🎯 项目概述
+Smart Gym 是一款基于 AI 视觉识别的智能健身辅助应用。它允许用户上传力量训练（如深蹲、硬拉等）的视频，系统将在后端通过 MediaPipe 提取人体姿势关键点，然后使用内置的领域专家规则引擎进行评估打分和缺陷诊断。最终，不仅在前端提供可视化的骨骼渲染和视频同步播放，还结合了通义千问 (Qwen) 大语言模型，提供了一个“智能 AI 教练”与用户进行个性化的对话指导。
+
+---
+
+## 📁 核心项目结构 (Directory Structure)
+
+项目采用前后端分离的架构：后端基于 Python (FastAPI)，前端基于 React (Vite)。
+
+```text
+gym/
+├── backend/                       # 后端目录 (Python / FastAPI)
+│   ├── main.py                    # API 入口端点，处理视频上传、状态轮询和路由。
+│   ├── models.py                  # Pydantic 数据模型定义 (Point, FramePose 等)。
+│   ├── uploads/                   # 用户上传的视频存储目录。
+│   ├── pose_landmarker_lite.task  # MediaPipe 离线模型文件。
+│   └── services/                  # 核心业务逻辑服务层
+│       ├── pose_service.py        # 视频处理与 MediaPipe 骨骼关键点提取。
+│       ├── evaluation_strategies.py # 健身动作评估引擎 (深蹲、硬拉规则)。
+│       ├── geometry_utils.py      # 计算角度、可见度等空间几何工具。
+│       └── llm_service.py         # 接入通义千问大模型生成 AI 教练的个性化反馈。
+│
+└── frontend/                      # 前端目录 (React / Vite / Tailwind)
+    ├── index.html
+    ├── vite.config.js             # 构建和代理配置。
+    └── src/
+        ├── App.jsx                # 主路由组件。
+        ├── index.css              # 全局样式配置 (Tailwind)。
+        └── components/            # UI 组件
+            ├── UploadVideo.jsx    # 首页视频上传及格式校验。
+            ├── Analyzing.jsx      # 视频提取和分析过程中的轮询等待页面。
+            ├── Dashboard.jsx      # 分析结果的最终展示仪表盘界面。
+            ├── VideoPlayer.jsx    # 定制的视频播放器，利用 Canvas 在视频上层叠加骨架渲染。
+            └── AICoachChat.jsx    # AI 教练对话侧边栏组件。
+```
+
+---
+
+## 🔄 核心工作流 (Workflow)
+
+整个应用的用户旅程可以划分为以下 **四个核心阶段**：
+
+### 1. 视频上传与接收 (Upload & Ingestion)
+1. **[前端] [UploadVideo.jsx](file:///Users/xiafan/Desktop/gym/frontend/src/components/UploadVideo.jsx)**: 用户在界面拖拽或选择一个健身视频 (MP4/MOV)，前端将其封装为 `FormData` 发送到后端的 `/api/upload` 接口。
+2. **[后端] [main.py](file:///Users/xiafan/Desktop/gym/backend/main.py)**:
+   - 后端生成一个唯一的 `video_id`，将视频保存在 `backend/uploads/` 目录下。
+   - 初始化该任务的状态为 `"processing"`（处理中）。
+   - 将真正的繁重分析任务（`process_video_task`）排入 FastAPI 的后台任务队列 (BackgroundTasks)，立即向前端返回上传成功和视频 ID。
+
+### 2. 骨骼提取与状态轮询 (Skeleton Extraction & Polling)
+1. **[前端] `Analyzing.jsx`**: 页面跳转到分析等待状态。前端设立一个定时器，每隔 1.5 秒调用后端的 `/api/process/status/{video_id}` 接口轮询进度。
+2. **[后端 - 异步处理] `pose_service.py`**:
+   - 使用 OpenCV 读取这几十秒的视频帧。
+   - 逐帧传入 MediaPipe (`PoseLandmarker`)，过滤掉人脸节点，提取全身上下核心关节的 3D 坐标 (`x, y, z`) 和可见度 (`visibility`)。
+   - 将帧时间戳和这些坐标组合成一个庞大的时间序列 (`poses_timeline`)。在此过程中，不断更新该 `video_id` 的后台进度条。
+
+### 3. 动作评估与诊断 (Evaluation Engine)
+在 `pose_service.py` 提取完全部骨骼后，紧接着将数据传递给评估引擎：
+1. **动作分类 (`evaluate_action`)**: 启发式地判断手腕和肩部、髋部的相对相对运动轨迹，猜测用户做的是“深蹲”还是“硬拉”。
+2. **专项评分 (`evaluation_strategies.py & geometry_utils.py`)**:
+   - 根据判断出的动作类型选择对应的策略 (如 `SquatStrategy`)。
+   - **深蹲策略**: 会寻找运动轨迹中最低点（髋部 Y 轴最大值），比对髋部和膝盖的高度判断下蹲是否达标；同时调用 `geometry_utils` 计算膝盖内侧夹角，判断是否有膝盖内扣（外翻）的危险动作。针对这些失误，以满分 100 分为基线扣分，生成具体的时间戳缺陷列表 (Issues)。
+3. **数据封装**: 分析完成后，后端将处理状态标记为 `"completed"`，并将骨骼序列、分数和评语保存在内存中。前端轮询检测到完成，自动跳转至仪表盘。
+
+### 4. 结果可视化与智能辅导 (Visualization & LLM Coach)
+1. **[前端展示] `Dashboard.jsx & VideoPlayer.jsx`**:
+   - 页面获取完整的评估 JSON。
+   - `VideoPlayer` 使用原生的 `<video>` 播放用户的 MP4。同时在之上叠加了一个 `<canvas>`。前端的 `requestAnimationFrame` 循环会根据当前视频的播放时间 `currentTime`，去后端的坐标序列 (`poses`) 里二分查找最近的一帧状态，然后将这些点和骨架连线（绿色代表左侧，蓝色代表右侧）实时绘制在视频上方。
+2. **[智能辅导] `AICoachChat.jsx & llm_service.py`**:
+   - 页面右下角悬浮着一个“Qwen AI 教练”的按钮。
+   - 当用户点开侧滑板，前端会发送后台生成的诊断报告（分数、错误列表）到云端请求。
+   - 后端 `llm_service.py` 整合了评估报告构建 System Prompt，向阿里云通义千问（Qwen）发送指令，获取并返回一份既专业又带有鼓励色彩的针对性健身建议文本展示给用户。
+
+---
+
+如果需要在汇报时补充特定的技术栈难点或其他的细节，随时告诉我！

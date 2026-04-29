@@ -1,0 +1,33 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Python environments and local configuration
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+backend/.env
+.env
+.env.*
+
+# Generated runtime data
+backend/uploads/
+*.log
+
+# Frontend dependencies and builds
+frontend/node_modules/
+frontend/dist/
+frontend/vite.log
+
+# Local editor and agent state
+.idea/
+.vscode/
+.ccb/
+.claude/
+
+# Local reference materials
+docs/references/*.pdf
