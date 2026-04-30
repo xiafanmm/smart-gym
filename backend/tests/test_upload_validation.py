@@ -50,3 +50,23 @@ def test_save_upload_file_rejects_large_file_and_removes_partial_file(monkeypatc
 
     assert exc_info.value.status_code == 413
     assert not file_path.exists()
+
+
+def test_delete_uploaded_files_only_removes_files_inside_upload_dir(monkeypatch, tmp_path):
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    video_file = upload_dir / "video.mp4"
+    outside_file = tmp_path / "outside.mp4"
+    video_file.write_bytes(b"video")
+    outside_file.write_bytes(b"outside")
+
+    monkeypatch.setattr(main, "UPLOAD_DIR", str(upload_dir))
+
+    deleted_count = main.delete_uploaded_files([
+        {"stored_filename": "video.mp4"},
+        {"stored_filename": "../outside.mp4"},
+    ])
+
+    assert deleted_count == 1
+    assert not video_file.exists()
+    assert outside_file.exists()

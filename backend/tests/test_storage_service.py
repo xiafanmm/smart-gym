@@ -126,6 +126,57 @@ def test_list_jobs_filters_by_user_without_legacy_anonymous_rows(monkeypatch, tm
     assert "video-client-b" not in video_ids
 
 
+def test_delete_job_requires_matching_user(monkeypatch, tmp_path):
+    configure_temp_db(monkeypatch, tmp_path)
+
+    for video_id, user_id in [
+        ("video-client-a", "client-a"),
+        ("video-client-b", "client-b"),
+    ]:
+        storage_service.create_job(
+            video_id=video_id,
+            original_filename=f"{video_id}.mp4",
+            stored_filename=f"{video_id}.mp4",
+            action_type="深蹲",
+            video_url=f"/static/uploads/{video_id}.mp4",
+            user_id=user_id,
+        )
+
+    assert storage_service.delete_job("video-client-b", user_id="client-a") is None
+
+    deleted = storage_service.delete_job("video-client-a", user_id="client-a")
+    remaining_ids = {job["video_id"] for job in storage_service.list_jobs(limit=10)}
+
+    assert deleted["stored_filename"] == "video-client-a.mp4"
+    assert "video-client-a" not in remaining_ids
+    assert "video-client-b" in remaining_ids
+
+
+def test_delete_jobs_for_user_only_removes_that_users_jobs(monkeypatch, tmp_path):
+    configure_temp_db(monkeypatch, tmp_path)
+
+    for video_id, user_id in [
+        ("video-client-a-1", "client-a"),
+        ("video-client-a-2", "client-a"),
+        ("video-client-b", "client-b"),
+    ]:
+        storage_service.create_job(
+            video_id=video_id,
+            original_filename=f"{video_id}.mp4",
+            stored_filename=f"{video_id}.mp4",
+            action_type="深蹲",
+            video_url=f"/static/uploads/{video_id}.mp4",
+            user_id=user_id,
+        )
+
+    deleted = storage_service.delete_jobs_for_user("client-a")
+    deleted_ids = {job["video_id"] for job in deleted}
+    remaining_ids = {job["video_id"] for job in storage_service.list_jobs(limit=10)}
+
+    assert deleted_ids == {"video-client-a-1", "video-client-a-2"}
+    assert remaining_ids == {"video-client-b"}
+
+
 def test_init_db_migrates_legacy_database_without_user_id(monkeypatch, tmp_path):
     db_path = tmp_path / "legacy.sqlite3"
     monkeypatch.setattr(storage_service, "DB_PATH", db_path)

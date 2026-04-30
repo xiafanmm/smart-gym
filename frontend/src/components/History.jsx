@@ -12,6 +12,7 @@ import {
     Loader2,
     Minus,
     RefreshCw,
+    Trash2,
     TrendingDown,
     TrendingUp,
     Trophy,
@@ -50,6 +51,15 @@ const formatDateTime = (value) => {
 };
 
 const getActionName = (item) => item.detected_action || item.action_type || '未知动作';
+
+const readApiError = async (response, fallback) => {
+    try {
+        const data = await response.json();
+        return data.detail || data.error || fallback;
+    } catch {
+        return fallback;
+    }
+};
 
 const getSortableTime = (item) => {
     const timestamp = item.completed_at || item.updated_at || item.created_at;
@@ -211,13 +221,13 @@ const ProgressOverview = ({ insights }) => {
     );
 };
 
-const HistoryRow = ({ item }) => {
+const HistoryRow = ({ item, deleting, onDelete }) => {
     const isCompleted = item.status === 'completed';
     const isProcessing = item.status === 'processing';
     const target = isCompleted ? `/dashboard/${item.video_id}` : `/analyzing/${item.video_id}`;
 
     return (
-        <li className="grid grid-cols-1 gap-4 border-b border-slate-800 px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_130px_110px] md:items-center">
+        <li className={`grid grid-cols-1 gap-4 border-b border-slate-800 px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_130px_150px] md:items-center ${deleting ? 'opacity-60' : ''}`}>
             <div className="min-w-0">
                 <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300">
@@ -261,6 +271,16 @@ const HistoryRow = ({ item }) => {
                     <span className="text-sm text-slate-500">—</span>
                 )}
 
+                <button
+                    type="button"
+                    onClick={() => onDelete(item.video_id)}
+                    disabled={deleting}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-400 transition-colors hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="删除历史"
+                >
+                    {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                </button>
+
                 {(isCompleted || isProcessing) ? (
                     <Link
                         to={target}
@@ -284,6 +304,8 @@ const History = () => {
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [clearing, setClearing] = useState(false);
+    const [deletingIds, setDeletingIds] = useState(() => new Set());
     const [error, setError] = useState('');
 
     const fetchHistory = useCallback(async ({ silent = false } = {}) => {
@@ -309,6 +331,58 @@ const History = () => {
         fetchHistory();
     }, [fetchHistory]);
 
+    const handleDelete = async (videoId) => {
+        if (!window.confirm('删除这条历史记录和对应的本地视频文件？')) return;
+
+        setError('');
+        setDeletingIds((current) => {
+            const next = new Set(current);
+            next.add(videoId);
+            return next;
+        });
+
+        try {
+            const params = new URLSearchParams({ user_id: getClientId() });
+            const response = await fetch(`/api/video/${videoId}?${params.toString()}`, {
+                method: 'DELETE',
+            });
+            if (!response.ok) {
+                throw new Error(await readApiError(response, '删除历史记录失败'));
+            }
+            setItems((current) => current.filter((item) => item.video_id !== videoId));
+        } catch (err) {
+            setError(err.message || '删除历史记录失败');
+        } finally {
+            setDeletingIds((current) => {
+                const next = new Set(current);
+                next.delete(videoId);
+                return next;
+            });
+        }
+    };
+
+    const handleClearHistory = async () => {
+        if (!window.confirm(`清空当前浏览器的 ${items.length} 条历史记录和本地视频文件？`)) return;
+
+        setError('');
+        setClearing(true);
+
+        try {
+            const params = new URLSearchParams({ user_id: getClientId() });
+            const response = await fetch(`/api/videos/history?${params.toString()}`, {
+                method: 'DELETE',
+            });
+            if (!response.ok) {
+                throw new Error(await readApiError(response, '清空历史记录失败'));
+            }
+            setItems([]);
+        } catch (err) {
+            setError(err.message || '清空历史记录失败');
+        } finally {
+            setClearing(false);
+        }
+    };
+
     const insights = buildHistoryInsights(items);
 
     return (
@@ -322,12 +396,23 @@ const History = () => {
                 <div className="flex flex-wrap gap-3">
                     <button
                         onClick={() => fetchHistory({ silent: true })}
-                        disabled={loading || refreshing}
+                        disabled={loading || refreshing || clearing}
                         className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
                     >
                         <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
                         刷新
                     </button>
+                    {items.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleClearHistory}
+                            disabled={loading || refreshing || clearing}
+                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 transition-colors hover:border-red-400/50 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
+                        >
+                            {clearing ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                            清空
+                        </button>
+                    )}
                     <Link
                         to="/upload"
                         className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-500 sm:flex-none"
@@ -370,15 +455,20 @@ const History = () => {
                 </div>
             ) : (
                 <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/50">
-                    <div className="hidden grid-cols-[minmax(0,1fr)_120px_130px_110px] border-b border-slate-800 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 md:grid">
+                    <div className="hidden grid-cols-[minmax(0,1fr)_120px_130px_150px] border-b border-slate-800 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 md:grid">
                         <span>视频</span>
                         <span>动作</span>
                         <span>状态</span>
-                        <span className="text-right">评分</span>
+                        <span className="text-right">操作</span>
                     </div>
                     <ul>
                         {items.map((item) => (
-                            <HistoryRow key={item.video_id} item={item} />
+                            <HistoryRow
+                                key={item.video_id}
+                                item={item}
+                                deleting={deletingIds.has(item.video_id)}
+                                onDelete={handleDelete}
+                            />
                         ))}
                     </ul>
                 </div>

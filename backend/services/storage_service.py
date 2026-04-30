@@ -228,6 +228,53 @@ def list_jobs(limit: int = 50, user_id: str | None = None) -> list[dict[str, Any
     return [_row_to_job(row, include_poses=False) for row in rows]
 
 
+def delete_job(video_id: str, user_id: str | None = None) -> dict[str, Any] | None:
+    normalized_user_id = normalize_user_id(user_id) if user_id is not None else None
+
+    with _connect() as conn:
+        if normalized_user_id is None:
+            row = conn.execute(
+                "SELECT * FROM analysis_jobs WHERE video_id = ?",
+                (video_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            conn.execute("DELETE FROM analysis_jobs WHERE video_id = ?", (video_id,))
+        else:
+            row = conn.execute(
+                "SELECT * FROM analysis_jobs WHERE video_id = ? AND user_id = ?",
+                (video_id, normalized_user_id),
+            ).fetchone()
+            if row is None:
+                return None
+            conn.execute(
+                "DELETE FROM analysis_jobs WHERE video_id = ? AND user_id = ?",
+                (video_id, normalized_user_id),
+            )
+
+    return _row_to_job(row, include_poses=False)
+
+
+def delete_jobs_for_user(user_id: str | None) -> list[dict[str, Any]]:
+    normalized_user_id = normalize_user_id(user_id)
+
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM analysis_jobs
+            WHERE user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (normalized_user_id,),
+        ).fetchall()
+        conn.execute(
+            "DELETE FROM analysis_jobs WHERE user_id = ?",
+            (normalized_user_id,),
+        )
+
+    return [_row_to_job(row, include_poses=False) for row in rows]
+
+
 def _loads_json(value: str, fallback: Any) -> Any:
     if not value:
         return fallback

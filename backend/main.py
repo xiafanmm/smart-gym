@@ -1,5 +1,6 @@
 import uuid
 import os
+from pathlib import Path
 from typing import Dict
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +11,8 @@ from services.pose_service import process_video_and_extract_poses
 from services.storage_service import (
     complete_job,
     create_job,
+    delete_job,
+    delete_jobs_for_user,
     fail_job,
     get_job,
     init_db,
@@ -86,6 +89,25 @@ async def save_upload_file(video: UploadFile, file_path: str) -> int:
         raise
 
     return total_size
+
+
+def delete_uploaded_files(jobs: list[dict]) -> int:
+    upload_root = Path(UPLOAD_DIR).resolve()
+    deleted_count = 0
+
+    for job in jobs:
+        stored_filename = job.get("stored_filename")
+        if not stored_filename:
+            continue
+
+        file_path = (upload_root / stored_filename).resolve()
+        if upload_root not in file_path.parents:
+            continue
+        if file_path.is_file():
+            file_path.unlink()
+            deleted_count += 1
+
+    return deleted_count
 
 def process_video_task(video_id: str, file_path: str, action_type: str):
     try:
@@ -217,6 +239,31 @@ async def get_video_report(video_id: str):
 @app.get("/api/videos/history")
 async def get_video_history(limit: int = 50, user_id: str | None = None):
     return {"items": list_jobs(limit=limit, user_id=user_id)}
+
+@app.delete("/api/video/{video_id}")
+async def delete_video(video_id: str, user_id: str | None = None):
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="Missing user_id")
+
+    deleted_job = delete_job(video_id, user_id=user_id)
+    if deleted_job is None:
+        raise HTTPException(status_code=404, detail="Video history item not found")
+
+    processing_jobs.pop(video_id, None)
+    deleted_files = delete_uploaded_files([deleted_job])
+    return {"deleted": 1, "deleted_files": deleted_files}
+
+@app.delete("/api/videos/history")
+async def clear_video_history(user_id: str | None = None):
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="Missing user_id")
+
+    deleted_jobs = delete_jobs_for_user(user_id)
+    for job in deleted_jobs:
+        processing_jobs.pop(job["video_id"], None)
+
+    deleted_files = delete_uploaded_files(deleted_jobs)
+    return {"deleted": len(deleted_jobs), "deleted_files": deleted_files}
 
 class ChatRequest(BaseModel):
     chat_history: list[dict[str, str]]
