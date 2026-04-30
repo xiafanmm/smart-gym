@@ -93,7 +93,7 @@ const Dashboard = () => {
         <div className="flex flex-col gap-8 pb-20 mt-4">
             {/* Header */}
             <div className="flex flex-col gap-4 border-b border-slate-800 pb-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 items-center gap-4">
                     <button
                         type="button"
                         onClick={handleBack}
@@ -102,8 +102,8 @@ const Dashboard = () => {
                     >
                         <ArrowLeft size={20} />
                     </button>
-                    <div>
-                        <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">动作智能评估报告</h2>
+                    <div className="min-w-0">
+                        <h2 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 sm:text-2xl">动作智能评估报告</h2>
                         <p className="text-sm text-slate-500 flex flex-wrap items-center gap-2">
                             <span>视频ID: {videoId.split('-')[0]}</span>
                             {reportData?.detected_action && (
@@ -120,7 +120,7 @@ const Dashboard = () => {
                 <button
                     type="button"
                     onClick={handleExport}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-300"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-300 sm:w-auto"
                 >
                     <Download size={16} />
                     导出 Markdown

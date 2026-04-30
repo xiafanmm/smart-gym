@@ -152,16 +152,16 @@ const UploadVideo = () => {
                     </div>
                 ) : (
                     /* ── 文件已选：左右两栏布局 ── */
-                    <div className="flex gap-4 items-stretch">
+                    <div className="flex flex-col gap-4 items-stretch lg:flex-row">
 
                         {/* 左栏：文件信息 + 按钮 */}
-                        <div className="flex flex-col justify-between backdrop-blur-xl border border-indigo-500/30 bg-indigo-500/5 rounded-[2rem] p-8 shadow-[0_0_30px_rgba(99,102,241,0.1)] w-64 shrink-0">
-                            <div className="flex flex-col items-center gap-4 text-center">
+                        <div className="flex w-full flex-col justify-between backdrop-blur-xl border border-indigo-500/30 bg-indigo-500/5 rounded-[2rem] p-6 shadow-[0_0_30px_rgba(99,102,241,0.1)] lg:w-64 lg:shrink-0 lg:p-8">
+                            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left lg:flex-col lg:text-center">
                                 <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.2)]">
                                     <Video size={32} strokeWidth={1.5} />
                                 </div>
-                                <div>
-                                    <p className="text-sm font-semibold text-slate-200 truncate max-w-[180px]">{file.name}</p>
+                                <div className="min-w-0">
+                                    <p className="max-w-[240px] truncate text-sm font-semibold text-slate-200 sm:max-w-[360px] lg:max-w-[180px]">{file.name}</p>
                                     <p className="text-xs text-slate-500 mt-0.5">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
                                 </div>
 
@@ -173,7 +173,7 @@ const UploadVideo = () => {
                                 )}
                             </div>
 
-                            <div className="flex flex-col gap-3 mt-6">
+                            <div className="flex flex-col gap-3 mt-6 sm:flex-row lg:flex-col">
                                 <button
                                     onClick={handleSubmit}
                                     disabled={uploading || !actionType}
@@ -192,7 +192,7 @@ const UploadVideo = () => {
                         </div>
 
                         {/* 右栏：肌肉群 Tab + 动作网格 */}
-                        <div className="flex-1 backdrop-blur-xl border border-slate-700 bg-slate-800/40 rounded-[2rem] p-6 flex flex-col gap-4">
+                        <div className="flex flex-1 flex-col gap-4 rounded-[2rem] border border-slate-700 bg-slate-800/40 p-5 backdrop-blur sm:p-6">
                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">选择训练动作</p>
 
                             {/* 肌肉群 Tab */}
@@ -213,7 +213,7 @@ const UploadVideo = () => {
                             </div>
 
                             {/* 动作网格 */}
-                            <div className="grid grid-cols-2 gap-3 flex-1 content-start">
+                            <div className="grid grid-cols-1 gap-3 flex-1 content-start sm:grid-cols-2">
                                 {currentGroupActions.map(a => (
                                     <button
                                         key={a.value}
