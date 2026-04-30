@@ -6,21 +6,107 @@
       "action_type": "深蹲",
       "label": "good",
       "expected_min_score": 85,
-      "forbidden_issue_keywords": ["下蹲深度不够"]
+      "forbidden_issue_keywords": ["下蹲深度不够", "膝盖夹角过小"],
+      "notes": "侧面拍摄，完整下蹲到髋部低于膝盖。"
     },
     {
       "id": "squat-insufficient-depth-01",
       "video_path": "videos/squat_insufficient_depth_01.mp4",
       "action_type": "深蹲",
       "label": "insufficient_depth",
-      "expected_issue_keywords": ["下蹲深度不够"]
+      "expected_max_score": 85,
+      "expected_issue_keywords": ["下蹲深度不够"],
+      "notes": "半蹲或下蹲深度明显不足。"
+    },
+    {
+      "id": "deadlift-good-01",
+      "video_path": "videos/deadlift_good_01.mp4",
+      "action_type": "硬拉",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["髋部抬起过快", "顶峰未完全锁定"],
+      "notes": "侧面拍摄，肩髋同步上升，顶部充分锁定。"
     },
     {
       "id": "deadlift-hip-rise-01",
       "video_path": "videos/deadlift_hip_rise_01.mp4",
       "action_type": "硬拉",
       "label": "hip_rise",
-      "expected_issue_keywords": ["髋部抬起过快"]
+      "expected_max_score": 80,
+      "expected_issue_keywords": ["髋部抬起过快"],
+      "notes": "起拉时先抬髋，杠铃过膝前上背角度明显变化。"
+    },
+    {
+      "id": "bench-good-01",
+      "video_path": "videos/bench_good_01.mp4",
+      "action_type": "卧推",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["下放深度不对", "两侧发力不均"],
+      "notes": "横向或斜侧拍摄，左右手臂都清晰可见。"
+    },
+    {
+      "id": "bench-asymmetry-01",
+      "video_path": "videos/bench_asymmetry_01.mp4",
+      "action_type": "卧推",
+      "label": "asymmetry",
+      "expected_max_score": 90,
+      "expected_issue_keywords": ["两侧发力不均"],
+      "notes": "左右推起节奏或肘角明显不一致。"
+    },
+    {
+      "id": "pushup-good-01",
+      "video_path": "videos/pushup_good_01.mp4",
+      "action_type": "俯卧撑",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["未下放到底", "身体不成直线"],
+      "notes": "侧面拍摄，肩、髋、踝保持直线。"
+    },
+    {
+      "id": "pushup-sagging-hip-01",
+      "video_path": "videos/pushup_sagging_hip_01.mp4",
+      "action_type": "俯卧撑",
+      "label": "sagging_hip",
+      "expected_max_score": 85,
+      "expected_issue_keywords": ["身体不成直线"],
+      "notes": "塌腰或撅臀，身体线条明显断开。"
+    },
+    {
+      "id": "pullup-good-01",
+      "video_path": "videos/pullup_good_01.mp4",
+      "action_type": "引体向上",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["未拉到位", "底部未完全伸展"],
+      "notes": "正面或斜侧拍摄，手腕、肘、肩清晰可见。"
+    },
+    {
+      "id": "pullup-incomplete-top-01",
+      "video_path": "videos/pullup_incomplete_top_01.mp4",
+      "action_type": "引体向上",
+      "label": "incomplete_top",
+      "expected_max_score": 80,
+      "expected_issue_keywords": ["未拉到位"],
+      "notes": "顶部没有拉到位，下巴未接近或超过横杆。"
+    },
+    {
+      "id": "bicep-curl-good-01",
+      "video_path": "videos/bicep_curl_good_01.mp4",
+      "action_type": "二头弯举",
+      "label": "good",
+      "expected_min_score": 85,
+      "forbidden_issue_keywords": ["弯举幅度不足", "底部未完全伸展", "身体借力过多"],
+      "notes": "侧面拍摄，上臂相对稳定，完整伸展和弯举。"
+    },
+    {
+      "id": "bicep-curl-swing-01",
+      "video_path": "videos/bicep_curl_swing_01.mp4",
+      "action_type": "二头弯举",
+      "label": "body_swing",
+      "expected_max_score": 85,
+      "expected_issue_keywords": ["身体借力过多"],
+      "notes": "弯举时肩膀或躯干明显前后晃动借力。"
     }
   ]
 }

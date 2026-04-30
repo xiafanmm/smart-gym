@@ -20,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
 DEFAULT_MANIFEST = REPO_ROOT / "data" / "evaluation" / "manifest.json"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "evaluation" / "results" / "latest_results.csv"
+SUPPORTED_ACTION_TYPES = {"深蹲", "硬拉", "卧推", "俯卧撑", "引体向上", "二头弯举"}
 
 sys.path.insert(0, str(BACKEND_DIR))
 
@@ -34,6 +35,7 @@ class EvalResult:
     detected_action: str
     issue_count: int
     expected_min_score: int | None
+    expected_max_score: int | None
     checks_passed: bool
     error: str
 
@@ -106,6 +108,11 @@ def validate_item(item: dict[str, Any], manifest_dir: Path) -> tuple[bool, list[
         if not item.get(field):
             errors.append(f"missing required field '{field}'")
 
+    action_type = item.get("action_type")
+    if action_type and action_type not in SUPPORTED_ACTION_TYPES:
+        supported = ", ".join(sorted(SUPPORTED_ACTION_TYPES))
+        errors.append(f"unsupported action_type '{action_type}', expected one of: {supported}")
+
     video_path = resolve_video_path(item, manifest_dir)
     if not video_path.exists():
         errors.append(f"video not found: {video_path}")
@@ -113,6 +120,17 @@ def validate_item(item: dict[str, Any], manifest_dir: Path) -> tuple[bool, list[
     expected_min_score = item.get("expected_min_score")
     if expected_min_score is not None and not isinstance(expected_min_score, int):
         errors.append("expected_min_score must be an integer when provided")
+
+    expected_max_score = item.get("expected_max_score")
+    if expected_max_score is not None and not isinstance(expected_max_score, int):
+        errors.append("expected_max_score must be an integer when provided")
+
+    if (
+        isinstance(expected_min_score, int)
+        and isinstance(expected_max_score, int)
+        and expected_min_score > expected_max_score
+    ):
+        errors.append("expected_min_score cannot be greater than expected_max_score")
 
     for field in ("expected_issue_keywords", "forbidden_issue_keywords"):
         value = item.get(field, [])
@@ -168,6 +186,7 @@ def evaluate_item(
     action_type = item["action_type"]
     label = item["label"]
     expected_min_score = item.get("expected_min_score")
+    expected_max_score = item.get("expected_max_score")
 
     try:
         video_path = resolve_video_path(item, manifest_dir)
@@ -186,6 +205,7 @@ def evaluate_item(
             detected_action=detected_action,
             issue_count=len(issues),
             expected_min_score=expected_min_score,
+            expected_max_score=expected_max_score,
             checks_passed=checks_passed,
             error="",
         )
@@ -199,6 +219,7 @@ def evaluate_item(
             detected_action="",
             issue_count=0,
             expected_min_score=expected_min_score,
+            expected_max_score=expected_max_score,
             checks_passed=False,
             error=str(exc),
         )
@@ -208,6 +229,10 @@ def check_expectations(item: dict[str, Any], score: int, issues: list[dict[str, 
     issue_text = "\n".join(issue.get("issue", "") for issue in issues)
     expected_min_score = item.get("expected_min_score")
     if expected_min_score is not None and score < expected_min_score:
+        return False
+
+    expected_max_score = item.get("expected_max_score")
+    if expected_max_score is not None and score > expected_max_score:
         return False
 
     for keyword in item.get("expected_issue_keywords", []):
@@ -235,6 +260,7 @@ def write_csv(results: list[EvalResult], output_path: Path) -> None:
                 "detected_action",
                 "issue_count",
                 "expected_min_score",
+                "expected_max_score",
                 "checks_passed",
                 "error",
             ],

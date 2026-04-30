@@ -90,7 +90,7 @@ npm run dev
 A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层、匿名历史过滤、上传校验和 6 个核心动作评估策略。
 
 **Q: 如何批量评测一批本地视频？**
-A: 先参考 `data/evaluation/manifest.example.json` 创建本地 `data/evaluation/manifest.json`，再进入 `backend` 运行：
+A: 先参考 `docs/EVALUATION.md` 和 `data/evaluation/manifest.example.json` 创建本地 `data/evaluation/manifest.json`，再进入 `backend` 运行：
 ```bash
 uv run python ../scripts/evaluate_dataset.py --manifest ../data/evaluation/manifest.json
 ```
