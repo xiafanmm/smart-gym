@@ -39,6 +39,7 @@ init_db()
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 UPLOAD_CHUNK_SIZE = 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".mkv"}
+SUPPORTED_ACTION_TYPES = ("深蹲", "硬拉", "卧推", "俯卧撑", "引体向上", "二头弯举")
 
 # 挂载静态文件目录以向前端提供视频
 app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="static_uploads")
@@ -69,6 +70,17 @@ def validate_video_upload(video: UploadFile) -> str:
         )
 
     return ext
+
+
+def validate_action_type(action_type: str) -> str:
+    normalized_action = (action_type or "").strip()
+    if normalized_action not in SUPPORTED_ACTION_TYPES:
+        supported = "、".join(SUPPORTED_ACTION_TYPES)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported action type. Please select one of: {supported}.",
+        )
+    return normalized_action
 
 
 async def save_upload_file(video: UploadFile, file_path: str) -> int:
@@ -174,6 +186,7 @@ async def upload_video(
     video_id = str(uuid.uuid4())
 
     # 在本地保存视频
+    action_type = validate_action_type(action_type)
     ext = validate_video_upload(video)
     stored_filename = f"{video_id}{ext}"
     file_path = os.path.join(UPLOAD_DIR, stored_filename)

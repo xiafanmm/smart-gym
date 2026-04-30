@@ -37,7 +37,7 @@ gym/
 │   ├── models.py             # Pydantic 数据模型（Point, FramePose, VideoAnalysisResult）
 │   └── services/
 │       ├── pose_service.py           # MediaPipe 骨架提取 + EMA 时序平滑
-│       ├── evaluation_strategies.py  # 策略模式评估引擎（13 种动作策略类）
+│       ├── evaluation_strategies.py  # 策略模式评估引擎（6 种核心动作策略类）
 │       ├── geometry_utils.py         # 几何计算（三点夹角等）
 │       ├── action_classifier.py      # ONNX 动作分类器（当前为降级模式）
 │       ├── storage_service.py        # SQLite 任务与报告持久化
@@ -50,7 +50,7 @@ gym/
 
 ## 核心设计
 
-- **策略模式**：`BaseActionStrategy` 抽象基类，13 个具体策略子类（深蹲、硬拉、卧推等），通过 `STRATEGY_MAP` 动态选择
+- **策略模式**：`BaseActionStrategy` 抽象基类，6 个核心动作策略子类（深蹲、硬拉、卧推、俯卧撑、引体向上、二头弯举），通过 `STRATEGY_MAP` 动态选择
 - **异步处理**：视频上传后立即返回 `video_id`，后台 BackgroundTasks 处理，前端轮询 `/status`
 - **SQLite 持久化**：任务状态、评分报告、骨架数据、错误信息落库，后端重启后仍可访问历史报告
 - **本地匿名标识**：前端通过 localStorage 生成 `client_id`，上传和历史列表按本地浏览器隔离

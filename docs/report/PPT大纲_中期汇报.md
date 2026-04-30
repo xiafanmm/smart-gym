@@ -118,7 +118,7 @@ Actor: 用户
 
 ### 问题背景
 
-- 系统需要支持 13 种不同健身动作，每种动作的评估逻辑完全不同
+- 系统聚焦 6 种核心健身动作，每种动作的评估逻辑完全不同
 - 若用 `if/elif` 堆砌所有动作，代码将极难维护，且每次新增动作都要改动核心逻辑
 
 ### 策略模式结构（UML 类图）
@@ -134,7 +134,7 @@ Actor: 用户
           ┌──────────────┼───────────────────────────┐
           │              │                           │
   ┌───────▼──────┐ ┌─────▼──────────┐ ┌─────────────▼───┐
-  │SquatStrategy │ │DeadliftStrategy│ │BenchPressStrategy│  ...共13个
+  │SquatStrategy │ │DeadliftStrategy│ │BenchPressStrategy│  ...共6个
   │──────────────│ │────────────────│ │─────────────────│
   │evaluate()    │ │evaluate()      │ │evaluate()       │
   └──────────────┘ └────────────────┘ └─────────────────┘
@@ -158,7 +158,7 @@ STRATEGY_MAP = {
     "深蹲": SquatStrategy,
     "硬拉": DeadliftStrategy,
     "卧推": BenchPressStrategy,
-    # ... 13 种
+    # ... 6 种核心动作
 }
 strategy_cls = STRATEGY_MAP.get(action_name)
 score, issues, metrics = strategy_cls().evaluate(poses)
@@ -449,7 +449,7 @@ interpolatedKeypoints[name] = {
 | 难点 | 软件工程视角 | 解决方案 |
 |------|-------------|----------|
 | **关键点抖动** | 信号质量问题影响上层业务逻辑 | EMA 时序平滑在数据层消化，业务层无感知 |
-| **13种动作扩展** | 开闭原则：新增不应修改现有代码 | Strategy 模式 + STRATEGY_MAP 注册表 |
+| **核心动作扩展** | 开闭原则：新增不应修改现有代码 | Strategy 模式 + STRATEGY_MAP 注册表 |
 | **LLM 上下文过长** | Token 限制 & 信噪比问题 | 规则引擎提炼结构化 metrics，而非原始坐标 |
 | **长任务阻塞** | 同步处理无法满足响应性需求 | 异步 Background Task + 状态轮询解耦 |
 | **骨架渲染跳帧** | 数据采样率 ≠ 渲染帧率 | 前端帧间线性插值，表示层自行补帧 |
@@ -464,7 +464,7 @@ interpolatedKeypoints[name] = {
 - [x] 需求分析与系统架构设计（分层架构）
 - [x] Pydantic 数据模型定义（类型安全契约）
 - [x] MediaPipe 骨架提取 + EMA 平滑
-- [x] Strategy 模式评估引擎（13 种动作）
+- [x] Strategy 模式评估引擎（6 种核心动作）
 - [x] 结构化 Metrics 输出（规则引擎 × LLM 联合）
 - [x] 动作次数自动估算（均值过零点法）
 - [x] RESTful API 设计（上传 / 状态 / 报告 / 对话）
@@ -525,14 +525,7 @@ BaseActionStrategy
     ├── BenchPressStrategy    卧推
     ├── PushUpStrategy        俯卧撑
     ├── PullUpStrategy        引体向上
-    ├── RowStrategy           坐姿划船
-    ├── LatPulldownStrategy   高位下拉
-    ├── OverheadPressStrategy 肩上推举
-    ├── LateralRaiseStrategy  侧平举
-    ├── BicepCurlStrategy     哑铃弯举
-    ├── LungeStrategy         弓步蹲
-    ├── CrunchStrategy        仰卧起坐
-    └── HangingLegRaiseStrategy 悬垂举腿
+    └── BicepCurlStrategy     哑铃弯举
 ```
 
 ## 附录 B｜序列图：视频处理完整流程

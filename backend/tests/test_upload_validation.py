@@ -41,6 +41,14 @@ def test_validate_video_upload_rejects_non_video_content_type():
     assert "not recognized as a video" in exc_info.value.detail
 
 
+def test_validate_action_type_rejects_removed_actions():
+    with pytest.raises(HTTPException) as exc_info:
+        main.validate_action_type("划船")
+
+    assert exc_info.value.status_code == 400
+    assert "Unsupported action type" in exc_info.value.detail
+
+
 def test_save_upload_file_rejects_large_file_and_removes_partial_file(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 5)
     file_path = tmp_path / "too-large.mp4"

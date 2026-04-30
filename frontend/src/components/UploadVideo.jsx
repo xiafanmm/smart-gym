@@ -5,11 +5,9 @@ import { getClientId } from '../utils/clientIdentity';
 
 const ACTION_GROUPS = [
     { group: '胸部', actions: [{ value: '卧推', desc: 'Bench Press' }, { value: '俯卧撑', desc: 'Push-up' }] },
-    { group: '背部', actions: [{ value: '引体向上', desc: 'Pull-up' }, { value: '划船', desc: 'Row' }, { value: '高位下拉', desc: 'Lat Pulldown' }] },
-    { group: '肩部', actions: [{ value: '推肩', desc: 'Overhead Press' }, { value: '侧平举', desc: 'Lateral Raise' }] },
+    { group: '背部', actions: [{ value: '引体向上', desc: 'Pull-up' }] },
     { group: '手臂', actions: [{ value: '二头弯举', desc: 'Bicep Curl' }] },
-    { group: '腿部', actions: [{ value: '深蹲', desc: 'Squat' }, { value: '硬拉', desc: 'Deadlift' }, { value: '弓步蹲', desc: 'Lunge' }] },
-    { group: '核心', actions: [{ value: '卷腹', desc: 'Crunch' }, { value: '悬垂举腿', desc: 'Hanging Leg Raise' }] },
+    { group: '腿部', actions: [{ value: '深蹲', desc: 'Squat' }, { value: '硬拉', desc: 'Deadlift' }] },
 ];
 
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;

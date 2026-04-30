@@ -1,3 +1,5 @@
+import pytest
+
 from models import FramePose, Point
 from services.evaluation_strategies import (
     DeadliftStrategy,
@@ -128,6 +130,11 @@ def test_evaluate_action_uses_selected_action_type_and_adds_summary_metrics():
     assert detected_action == "深蹲"
     assert "视频时长" in metric_labels
     assert "估算动作次数" in metric_labels
+
+
+def test_evaluate_action_rejects_removed_action_type():
+    with pytest.raises(ValueError):
+        evaluate_action(make_squat_sequence(hip_y=0.8), action_type="划船")
 
 
 def test_deadlift_strategy_passes_when_shoulder_stays_above_hip_and_lockout_is_straight():

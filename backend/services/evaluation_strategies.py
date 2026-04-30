@@ -13,7 +13,7 @@ action_classifier = ActionClassifier()
 
 def _estimate_reps(poses: List[FramePose], action_name: str) -> int:
     """Simple rep counting via mean-crossing on the primary joint Y coordinate."""
-    lower_body = {"深蹲", "硬拉", "弓步蹲"}
+    lower_body = {"深蹲", "硬拉"}
     key = "left_hip" if action_name in lower_body else "left_wrist"
 
     values = [f.keypoints[key].y for f in poses if key in f.keypoints]
@@ -338,179 +338,6 @@ class PullUpStrategy(BaseActionStrategy):
         return score, issues, metrics
 
 
-class RowStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        top_idx = max(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_wrist", type('', (), {'y': -1})()).y)
-        frame = poses[top_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_knee"]):
-            trunk_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_knee"])
-            metrics.append({
-                "label": "躯干俯身角度",
-                "value": int(trunk_angle),
-                "unit": "°",
-                "ideal": "30°~70°",
-                "status": "正常" if 30 <= trunk_angle <= 70 else "偏差"
-            })
-            if not (30 <= trunk_angle <= 70):
-                score -= 15
-                issues.append({"time": t, "issue": f"躯干角度不对，当前为 {int(trunk_angle)}°，应在 30°~70° 之间。", "severity": "medium"})
-
-        if all(k in kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            elbow_angle = calculate_angle(kpts["left_shoulder"], kpts["left_elbow"], kpts["left_wrist"])
-            metrics.append({
-                "label": "顶部肘角",
-                "value": int(elbow_angle),
-                "unit": "°",
-                "ideal": "<90°",
-                "status": "正常" if elbow_angle < 90 else "偏差"
-            })
-            if elbow_angle >= 90:
-                score -= 15
-                issues.append({"time": t, "issue": f"未完全拉到位，肘角为 {int(elbow_angle)}°，应 < 90°。", "severity": "medium"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
-class LatPulldownStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        def wrist_y(i):
-            return poses[i].keypoints.get("left_wrist", type('', (), {'y': 0.5})()).y
-
-        bottom_idx = max(range(len(poses)), key=wrist_y)
-        top_idx = min(range(len(poses)), key=wrist_y)
-
-        bot_kpts = poses[bottom_idx].keypoints
-        t_bot = poses[bottom_idx].timestamp
-        if "left_wrist" in bot_kpts and "left_shoulder" in bot_kpts:
-            wrist_below = bot_kpts["left_wrist"].y > bot_kpts["left_shoulder"].y
-            metrics.append({
-                "label": "下拉幅度",
-                "value": "手腕低于肩膀" if wrist_below else "手腕未低于肩膀",
-                "ideal": "手腕低于肩膀",
-                "status": "达标" if wrist_below else "不足"
-            })
-            if not wrist_below:
-                score -= 20
-                issues.append({"time": t_bot, "issue": "下拉幅度不足，手腕未低于肩膀位置。", "severity": "high"})
-
-        top_kpts = poses[top_idx].keypoints
-        t_top = poses[top_idx].timestamp
-        if all(k in top_kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            top_elbow_angle = calculate_angle(top_kpts["left_shoulder"], top_kpts["left_elbow"], top_kpts["left_wrist"])
-            metrics.append({
-                "label": "顶部伸展角",
-                "value": int(top_elbow_angle),
-                "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if top_elbow_angle > 160 else "偏差"
-            })
-            if top_elbow_angle <= 160:
-                score -= 15
-                issues.append({"time": t_top, "issue": f"顶部未充分伸展，肘角为 {int(top_elbow_angle)}°，应 > 160°。", "severity": "medium"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
-class OverheadPressStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        top_idx = min(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_wrist", type('', (), {'y': 1})()).y)
-        frame = poses[top_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if all(k in kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            elbow_angle = calculate_angle(kpts["left_shoulder"], kpts["left_elbow"], kpts["left_wrist"])
-            metrics.append({
-                "label": "顶部肘部锁定角",
-                "value": int(elbow_angle),
-                "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if elbow_angle > 160 else "偏差"
-            })
-            if elbow_angle <= 160:
-                score -= 15
-                issues.append({"time": t, "issue": f"未完全锁定，肘角为 {int(elbow_angle)}°，应 > 160°。", "severity": "medium"})
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_knee"]):
-            trunk_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_knee"])
-            metrics.append({
-                "label": "躯干直立度",
-                "value": int(trunk_angle),
-                "unit": "°",
-                "ideal": "≥160°",
-                "status": "正常" if trunk_angle >= 160 else "偏差"
-            })
-            if trunk_angle < 160:
-                score -= 15
-                issues.append({"time": t, "issue": f"躯干过度后仰，躯干角为 {int(trunk_angle)}°，应 ≥ 160°。", "severity": "medium"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
-class LateralRaiseStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        top_idx = min(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_wrist", type('', (), {'y': 1})()).y)
-        frame = poses[top_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if "left_wrist" in kpts and "left_shoulder" in kpts:
-            diff = abs(kpts["left_wrist"].y - kpts["left_shoulder"].y)
-            metrics.append({
-                "label": "手腕与肩膀高度差",
-                "value": round(diff, 3),
-                "ideal": "<0.08（接近肩膀水平）",
-                "status": "正常" if diff < 0.08 else "偏差"
-            })
-            if diff >= 0.08:
-                score -= 20
-                issues.append({"time": t, "issue": "未抬至肩膀水平，手腕与肩膀高度差超过 0.08。", "severity": "high"})
-            elif kpts["left_wrist"].y < kpts["left_shoulder"].y - 0.1:
-                score -= 10
-                issues.append({"time": t, "issue": "抬臂过高，可能导致肩袖受压。", "severity": "low"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
 class BicepCurlStrategy(BaseActionStrategy):
     def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
         issues = []
@@ -575,163 +402,13 @@ class BicepCurlStrategy(BaseActionStrategy):
         return score, issues, metrics
 
 
-class LungeStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        bottom_idx = max(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_knee", type('', (), {'y': -1})()).y)
-        frame = poses[bottom_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if all(k in kpts for k in ["left_hip", "left_knee", "left_ankle"]):
-            knee_angle = calculate_angle(kpts["left_hip"], kpts["left_knee"], kpts["left_ankle"])
-            metrics.append({
-                "label": "最低点前膝角度",
-                "value": int(knee_angle),
-                "unit": "°",
-                "ideal": "80°~100°",
-                "status": "正常" if 80 <= knee_angle <= 100 else "偏差"
-            })
-            if not (80 <= knee_angle <= 100):
-                score -= 15
-                issues.append({"time": t, "issue": f"前膝角度不对，当前为 {int(knee_angle)}°，应在 80°~100° 之间。", "severity": "medium"})
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_knee"]):
-            trunk_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_knee"])
-            metrics.append({
-                "label": "躯干直立度",
-                "value": int(trunk_angle),
-                "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if trunk_angle > 160 else "偏差"
-            })
-            if trunk_angle <= 160:
-                score -= 15
-                issues.append({"time": t, "issue": f"躯干前倾过多，躯干角为 {int(trunk_angle)}°，应 > 160°。", "severity": "medium"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
-class CrunchStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        baseline_y = None
-        for frame in poses:
-            if "left_shoulder" in frame.keypoints:
-                baseline_y = frame.keypoints["left_shoulder"].y
-                break
-
-        if baseline_y is None:
-            return 50, [{"time": 0, "issue": "无法检测到肩膀关键点。", "severity": "high"}], []
-
-        top_idx = min(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_shoulder", type('', (), {'y': 1})()).y)
-        frame = poses[top_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if "left_shoulder" in kpts:
-            lift = baseline_y - kpts["left_shoulder"].y
-            metrics.append({
-                "label": "肩膀抬起幅度",
-                "value": round(lift, 3),
-                "ideal": ">0.05",
-                "status": "正常" if lift > 0.05 else "偏差"
-            })
-            if lift <= 0.05:
-                score -= 25
-                issues.append({"time": t, "issue": f"肩膀未能充分离地，抬起幅度仅 {lift:.3f}，应 > 0.05。", "severity": "high"})
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_knee"]):
-            crunch_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_knee"])
-            metrics.append({
-                "label": "腹部收缩角度",
-                "value": int(crunch_angle),
-                "unit": "°",
-                "ideal": "<130°",
-                "status": "正常" if crunch_angle < 130 else "偏差"
-            })
-            if crunch_angle >= 130:
-                score -= 10
-                issues.append({"time": t, "issue": f"腹部收缩不足，角度为 {int(crunch_angle)}°，应 < 130°。", "severity": "low"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
-class HangingLegRaiseStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        top_idx = min(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_hip", type('', (), {'y': 1})()).y)
-        frame = poses[top_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_knee"]):
-            hip_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_knee"])
-            metrics.append({
-                "label": "顶部髋角",
-                "value": int(hip_angle),
-                "unit": "°",
-                "ideal": "<90°",
-                "status": "正常" if hip_angle < 90 else "偏差"
-            })
-            if hip_angle >= 90:
-                score -= 25
-                issues.append({"time": t, "issue": f"腿部抬起不足，髋角为 {int(hip_angle)}°，应 < 90°。", "severity": "high"})
-
-        if all(k in kpts for k in ["left_hip", "left_knee", "left_ankle"]):
-            knee_angle = calculate_angle(kpts["left_hip"], kpts["left_knee"], kpts["left_ankle"])
-            metrics.append({
-                "label": "顶部膝角",
-                "value": int(knee_angle),
-                "unit": "°",
-                "ideal": "可屈膝或直腿",
-                "status": "建议" if knee_angle > 150 else "正常"
-            })
-            if knee_angle > 150:
-                score -= 10
-                issues.append({"time": t, "issue": f"可尝试直腿举腿以增强难度，膝角为 {int(knee_angle)}°。", "severity": "low"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
 STRATEGY_MAP = {
     "深蹲": SquatStrategy,
     "硬拉": DeadliftStrategy,
     "卧推": BenchPressStrategy,
     "俯卧撑": PushUpStrategy,
     "引体向上": PullUpStrategy,
-    "划船": RowStrategy,
-    "高位下拉": LatPulldownStrategy,
-    "推肩": OverheadPressStrategy,
-    "侧平举": LateralRaiseStrategy,
     "二头弯举": BicepCurlStrategy,
-    "弓步蹲": LungeStrategy,
-    "卷腹": CrunchStrategy,
-    "悬垂举腿": HangingLegRaiseStrategy,
 }
 
 
@@ -750,6 +427,8 @@ def evaluate_action(
 
     if action_type:
         action_name = action_type
+        if action_name not in STRATEGY_MAP:
+            raise ValueError(f"Unsupported action type: {action_name}")
         print(f"Using user-selected action type: {action_name}")
     else:
         action_name = "Unknown"
