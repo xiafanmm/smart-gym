@@ -1,6 +1,5 @@
 import uuid
 import os
-import shutil
 from typing import Dict
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,6 +33,10 @@ UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 init_db()
 
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+UPLOAD_CHUNK_SIZE = 1024 * 1024
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".mkv"}
+
 # 挂载静态文件目录以向前端提供视频
 app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="static_uploads")
 
@@ -43,6 +46,46 @@ processing_jobs: Dict[str, dict] = {}
 class HealthResponse(BaseModel):
     status: str
     message: str
+
+
+def validate_video_upload(video: UploadFile) -> str:
+    filename = video.filename or ""
+    ext = os.path.splitext(filename)[1].lower()
+    content_type = (video.content_type or "").lower()
+
+    if ext not in ALLOWED_VIDEO_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported video format. Please upload MP4, MOV, WebM, M4V, AVI, or MKV.",
+        )
+
+    if content_type and not content_type.startswith("video/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is not recognized as a video.",
+        )
+
+    return ext
+
+
+async def save_upload_file(video: UploadFile, file_path: str) -> int:
+    total_size = 0
+    try:
+        with open(file_path, "wb") as buffer:
+            while chunk := await video.read(UPLOAD_CHUNK_SIZE):
+                total_size += len(chunk)
+                if total_size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Video file is too large. Maximum size is 50MB.",
+                    )
+                buffer.write(chunk)
+    except Exception:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise
+
+    return total_size
 
 def process_video_task(video_id: str, file_path: str, action_type: str):
     try:
@@ -108,14 +151,12 @@ async def upload_video(
     video_id = str(uuid.uuid4())
 
     # 在本地保存视频
-    ext = os.path.splitext(video.filename)[1]
-    if not ext: ext = ".mp4"
+    ext = validate_video_upload(video)
     stored_filename = f"{video_id}{ext}"
     file_path = os.path.join(UPLOAD_DIR, stored_filename)
     video_url = f"/static/uploads/{stored_filename}"
 
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(video.file, buffer)
+    await save_upload_file(video, file_path)
 
     create_job(
         video_id=video_id,

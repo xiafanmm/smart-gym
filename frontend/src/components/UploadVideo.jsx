@@ -11,6 +11,14 @@ const ACTION_GROUPS = [
     { group: '核心', actions: [{ value: '卷腹', desc: 'Crunch' }, { value: '悬垂举腿', desc: 'Hanging Leg Raise' }] },
 ];
 
+const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
+const SUPPORTED_EXTENSIONS = ['mp4', 'mov', 'webm', 'm4v', 'avi', 'mkv'];
+const SHOOTING_TIPS = [
+    '单人全身入镜，关节不要被器械或他人遮挡',
+    '固定机位拍摄，深蹲/硬拉优先选择侧面角度',
+    '光线充足，避免宽松衣物遮住肩、髋、膝',
+];
+
 const UploadVideo = () => {
     const [dragActive, setDragActive] = useState(false);
     const [file, setFile] = useState(null);
@@ -42,10 +50,23 @@ const UploadVideo = () => {
 
     const handleFile = (selectedFile) => {
         setError('');
-        if (!selectedFile.type.startsWith('video/')) {
-            setError('Please upload a valid video file (MP4, MOV, etc.)');
+        const ext = selectedFile.name.split('.').pop()?.toLowerCase();
+
+        if (!SUPPORTED_EXTENSIONS.includes(ext)) {
+            setError('请上传 MP4、MOV、WebM、M4V、AVI 或 MKV 格式的视频文件。');
             return;
         }
+
+        if (selectedFile.type && !selectedFile.type.startsWith('video/')) {
+            setError('请选择有效的视频文件。');
+            return;
+        }
+
+        if (selectedFile.size > MAX_VIDEO_SIZE_BYTES) {
+            setError('视频文件不能超过 50MB，请压缩后重新上传。');
+            return;
+        }
+
         setFile(selectedFile);
     };
 
@@ -58,7 +79,10 @@ const UploadVideo = () => {
         formData.append('action_type', actionType);
         try {
             const response = await fetch('/api/upload', { method: 'POST', body: formData });
-            if (!response.ok) throw new Error('Upload failed');
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.detail || 'Upload failed');
+            }
             const data = await response.json();
             navigate(`/analyzing/${data.video_id}`, { state: { from: '/upload' } });
         } catch (err) {
@@ -101,14 +125,14 @@ const UploadVideo = () => {
                         onDragOver={handleDrag}
                         onDrop={handleDrop}
                     >
-                        <input ref={inputRef} type="file" accept="video/*" className="hidden" onChange={handleChange} />
+                        <input ref={inputRef} type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.avi,.mkv" className="hidden" onChange={handleChange} />
                         <div className="flex flex-col items-center gap-6">
                             <div className="w-24 h-24 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-blue-400 shadow-xl group-hover:scale-110 transition-transform duration-300">
                                 <UploadCloud size={44} strokeWidth={1.5} />
                             </div>
                             <div className="space-y-2">
                                 <p className="text-xl font-semibold text-slate-200">点击或将视频拖拽至此处</p>
-                                <p className="text-sm font-medium text-slate-500">支持格式: MP4, MOV, WebM (最大 50MB)</p>
+                                <p className="text-sm font-medium text-slate-500">支持格式: MP4, MOV, WebM, M4V, AVI, MKV (最大 50MB)</p>
                             </div>
                             <button
                                 onClick={() => inputRef.current?.click()}
@@ -116,6 +140,14 @@ const UploadVideo = () => {
                             >
                                 浏览文件
                             </button>
+                            <div className="grid w-full max-w-xl gap-2 pt-2 text-left">
+                                {SHOOTING_TIPS.map((tip) => (
+                                    <div key={tip} className="flex items-start gap-2 text-sm text-slate-400">
+                                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-blue-400" />
+                                        <span>{tip}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 ) : (
