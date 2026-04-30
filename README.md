@@ -87,7 +87,7 @@ npm run dev
 ---
 ## 💡 维护常见 Q&A
 **Q: 如何运行后端单元测试？**
-A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层、匿名历史过滤、上传校验和核心动作评估策略。
+A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层、匿名历史过滤、上传校验和 6 个核心动作评估策略。
 
 **Q: 如何批量评测一批本地视频？**
 A: 先参考 `data/evaluation/manifest.example.json` 创建本地 `data/evaluation/manifest.json`，再进入 `backend` 运行：

@@ -2,8 +2,11 @@ import pytest
 
 from models import FramePose, Point
 from services.evaluation_strategies import (
+    BenchPressStrategy,
+    BicepCurlStrategy,
     DeadliftStrategy,
     PushUpStrategy,
+    PullUpStrategy,
     SquatStrategy,
     evaluate_action,
 )
@@ -97,6 +100,119 @@ def make_pushup_sequence(hip_y: float) -> list[FramePose]:
     ]
 
 
+def bench_frame(
+    *,
+    timestamp: float,
+    right_wrist_y: float = 0.60,
+) -> FramePose:
+    return FramePose(
+        timestamp=timestamp,
+        keypoints={
+            "left_shoulder": point(0.40, 0.60),
+            "left_elbow": point(0.50, 0.70),
+            "left_wrist": point(0.60, 0.60),
+            "right_shoulder": point(0.70, 0.60),
+            "right_elbow": point(0.80, 0.70),
+            "right_wrist": point(0.90, right_wrist_y),
+        },
+    )
+
+
+def make_bench_sequence(right_wrist_y: float = 0.60) -> list[FramePose]:
+    return [
+        bench_frame(timestamp=i / 30.0, right_wrist_y=right_wrist_y)
+        for i in range(12)
+    ]
+
+
+def pullup_frame(
+    *,
+    timestamp: float,
+    phase: str,
+) -> FramePose:
+    if phase == "top":
+        return FramePose(
+            timestamp=timestamp,
+            keypoints={
+                "left_shoulder": point(0.50, 0.10),
+                "left_elbow": point(0.50, 0.25),
+                "left_wrist": point(0.55, 0.20),
+            },
+        )
+    if phase == "shallow_top":
+        return FramePose(
+            timestamp=timestamp,
+            keypoints={
+                "left_shoulder": point(0.50, 0.10),
+                "left_elbow": point(0.50, 0.20),
+                "left_wrist": point(0.50, 0.30),
+            },
+        )
+    return FramePose(
+        timestamp=timestamp,
+        keypoints={
+            "left_shoulder": point(0.50, 0.30),
+            "left_elbow": point(0.50, 0.60),
+            "left_wrist": point(0.50, 0.90),
+        },
+    )
+
+
+def make_pullup_sequence(top_phase: str = "top") -> list[FramePose]:
+    frames = [pullup_frame(timestamp=i / 30.0, phase="bottom") for i in range(12)]
+    frames[3] = pullup_frame(timestamp=3 / 30.0, phase=top_phase)
+    return frames
+
+
+def bicep_frame(
+    *,
+    timestamp: float,
+    phase: str,
+    shoulder_x: float = 0.50,
+) -> FramePose:
+    if phase == "top":
+        return FramePose(
+            timestamp=timestamp,
+            keypoints={
+                "left_shoulder": point(shoulder_x, 0.10),
+                "left_elbow": point(0.50, 0.25),
+                "left_wrist": point(0.55, 0.20),
+            },
+        )
+    return FramePose(
+        timestamp=timestamp,
+        keypoints={
+            "left_shoulder": point(shoulder_x, 0.20),
+            "left_elbow": point(0.50, 0.55),
+            "left_wrist": point(0.50, 0.90),
+        },
+    )
+
+
+def make_bicep_sequence(*, unstable_shoulders: bool = False) -> list[FramePose]:
+    frames = [
+        bicep_frame(
+            timestamp=i / 30.0,
+            phase="bottom",
+            shoulder_x=0.60 if i % 2 == 0 else 0.40,
+        )
+        for i in range(12)
+    ]
+    frames[2] = bicep_frame(timestamp=2 / 30.0, phase="top")
+    frames[10] = bicep_frame(timestamp=10 / 30.0, phase="bottom")
+
+    if not unstable_shoulders:
+        frames = [
+            bicep_frame(
+                timestamp=frame.timestamp,
+                phase="top" if idx == 2 else "bottom",
+            )
+            for idx, frame in enumerate(frames)
+        ]
+
+    return frames
+
+
 def test_squat_strategy_passes_when_hip_is_below_knee():
     score, issues, metrics = SquatStrategy().evaluate(make_squat_sequence(hip_y=0.8))
 
@@ -183,3 +299,71 @@ def test_pushup_strategy_flags_body_not_in_straight_line():
     assert score == 85
     assert body_metric["status"] == "偏差"
     assert any("身体不成直线" in issue["issue"] for issue in issues)
+
+
+def test_bench_press_strategy_passes_when_depth_and_symmetry_are_valid():
+    score, issues, metrics = BenchPressStrategy().evaluate(make_bench_sequence())
+
+    elbow_metric = next(m for m in metrics if m["label"] == "最低点肘部角度")
+    symmetry_metric = next(m for m in metrics if m["label"] == "双侧肘角差")
+
+    assert score == 100
+    assert issues == []
+    assert elbow_metric["status"] == "正常"
+    assert symmetry_metric["status"] == "正常"
+
+
+def test_bench_press_strategy_flags_asymmetric_elbow_angles():
+    score, issues, metrics = BenchPressStrategy().evaluate(make_bench_sequence(right_wrist_y=0.70))
+
+    symmetry_metric = next(m for m in metrics if m["label"] == "双侧肘角差")
+
+    assert score == 90
+    assert symmetry_metric["status"] == "偏差"
+    assert any("两侧发力不均" in issue["issue"] for issue in issues)
+
+
+def test_pullup_strategy_passes_when_top_and_bottom_range_are_valid():
+    score, issues, metrics = PullUpStrategy().evaluate(make_pullup_sequence())
+
+    top_metric = next(m for m in metrics if m["label"] == "顶部肘角")
+    bottom_metric = next(m for m in metrics if m["label"] == "底部伸展角")
+
+    assert score == 100
+    assert issues == []
+    assert top_metric["status"] == "正常"
+    assert bottom_metric["status"] == "正常"
+
+
+def test_pullup_strategy_flags_incomplete_top_position():
+    score, issues, metrics = PullUpStrategy().evaluate(make_pullup_sequence(top_phase="shallow_top"))
+
+    top_metric = next(m for m in metrics if m["label"] == "顶部肘角")
+
+    assert score == 80
+    assert top_metric["status"] == "偏差"
+    assert any("未拉到位" in issue["issue"] for issue in issues)
+
+
+def test_bicep_curl_strategy_passes_when_range_and_stability_are_valid():
+    score, issues, metrics = BicepCurlStrategy().evaluate(make_bicep_sequence())
+
+    top_metric = next(m for m in metrics if m["label"] == "顶部弯举角度")
+    bottom_metric = next(m for m in metrics if m["label"] == "底部伸展角度")
+    stability_metric = next(m for m in metrics if m["label"] == "肩膀稳定性（X轴标准差）")
+
+    assert score == 100
+    assert issues == []
+    assert top_metric["status"] == "正常"
+    assert bottom_metric["status"] == "正常"
+    assert stability_metric["status"] == "正常"
+
+
+def test_bicep_curl_strategy_flags_shoulder_swing():
+    score, issues, metrics = BicepCurlStrategy().evaluate(make_bicep_sequence(unstable_shoulders=True))
+
+    stability_metric = next(m for m in metrics if m["label"] == "肩膀稳定性（X轴标准差）")
+
+    assert score == 85
+    assert stability_metric["status"] == "偏差"
+    assert any("身体借力过多" in issue["issue"] for issue in issues)
