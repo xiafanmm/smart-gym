@@ -101,7 +101,7 @@ def test_list_jobs_excludes_heavy_pose_payload(monkeypatch, tmp_path):
     assert jobs[0]["poses"] == []
 
 
-def test_list_jobs_filters_by_user_and_keeps_legacy_anonymous_rows(monkeypatch, tmp_path):
+def test_list_jobs_filters_by_user_without_legacy_anonymous_rows(monkeypatch, tmp_path):
     configure_temp_db(monkeypatch, tmp_path)
 
     for video_id, user_id in [
@@ -122,7 +122,7 @@ def test_list_jobs_filters_by_user_and_keeps_legacy_anonymous_rows(monkeypatch, 
     video_ids = {job["video_id"] for job in jobs}
 
     assert "video-client-a" in video_ids
-    assert "video-legacy" in video_ids
+    assert "video-legacy" not in video_ids
     assert "video-client-b" not in video_ids
 
 

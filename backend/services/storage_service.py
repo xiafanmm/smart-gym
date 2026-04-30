@@ -218,11 +218,11 @@ def list_jobs(limit: int = 50, user_id: str | None = None) -> list[dict[str, Any
             rows = conn.execute(
                 """
                 SELECT * FROM analysis_jobs
-                WHERE user_id = ? OR user_id = ?
+                WHERE user_id = ?
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
-                (normalized_user_id, DEFAULT_USER_ID, limit),
+                (normalized_user_id, limit),
             ).fetchall()
 
     return [_row_to_job(row, include_poses=False) for row in rows]
