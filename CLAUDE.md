@@ -26,6 +26,7 @@ gym/
 │       ├── App.jsx           # 路由状态机 (upload → analyzing → dashboard)
 │       └── components/
 │           ├── UploadVideo.jsx    # 视频上传 + 动作类型选择
+│           ├── BackendStatus.jsx  # 顶部后端健康状态指示
 │           ├── Analyzing.jsx      # 进度轮询
 │           ├── Dashboard.jsx      # 报告主页
 │           ├── History.jsx        # 历史报告列表
@@ -55,6 +56,7 @@ gym/
 - **本地匿名标识**：前端通过 localStorage 生成 `client_id`，上传和历史列表按本地浏览器隔离
 - **历史进步概览**：历史页基于已完成报告展示平均分、最佳成绩、最近变化、评分趋势和动作分布
 - **历史清理**：历史页支持删除单条记录或清空当前浏览器历史，并同步清理本地上传视频文件
+- **联调状态指示**：前端顶部轮询 `/api/health`，显示后端在线/离线状态
 - **规则引擎 + LLM 联合**：规则引擎输出结构化 metrics/issues，LLM 基于结构化数据生成自然语言点评（避免将原始坐标喂给 LLM）
 - **EMA 平滑**：α=0.4 的指数移动平均 + 低置信度帧冻结，消除 MediaPipe 检测噪声
 - **Rep 计数**：均值过零点法估算动作次数
@@ -70,6 +72,7 @@ gym/
 | GET | `/api/videos/history` | 获取历史分析任务列表 |
 | DELETE | `/api/video/{id}` | 删除当前浏览器的一条历史记录和本地视频 |
 | DELETE | `/api/videos/history` | 清空当前浏览器的历史记录和本地视频 |
+| GET | `/api/health` | 后端健康检查 |
 
 ## 小组分工维度
 

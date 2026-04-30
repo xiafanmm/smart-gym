@@ -4,6 +4,7 @@ import UploadVideo from './components/UploadVideo';
 import Analyzing from './components/Analyzing';
 import Dashboard from './components/Dashboard';
 import History from './components/History';
+import BackendStatus from './components/BackendStatus';
 
 const navLinkClass = ({ isActive }) =>
   `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
@@ -26,14 +27,17 @@ function App() {
                 Smart Gym
               </h1>
             </div>
-            <nav className="flex items-center gap-1">
-              <NavLink to="/upload" className={navLinkClass}>
-                上传
-              </NavLink>
-              <NavLink to="/history" className={navLinkClass}>
-                历史
-              </NavLink>
-            </nav>
+            <div className="flex items-center gap-2">
+              <nav className="flex items-center gap-1">
+                <NavLink to="/upload" className={navLinkClass}>
+                  上传
+                </NavLink>
+                <NavLink to="/history" className={navLinkClass}>
+                  历史
+                </NavLink>
+              </nav>
+              <BackendStatus />
+            </div>
           </div>
         </header>
 
