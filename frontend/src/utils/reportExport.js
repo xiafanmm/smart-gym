@@ -1,3 +1,5 @@
+import { getMetricExplanation } from './metricExplanations';
+
 const formatMetricValue = (metric) => `${metric.value}${metric.unit || ''}`;
 
 const formatIssueTime = (issue) => {
@@ -14,6 +16,10 @@ const formatMetricLine = (metric) => {
     }
     if (metric.status && metric.status !== '—') {
         parts.push(`状态: ${metric.status}`);
+    }
+    const explanation = getMetricExplanation(metric.label);
+    if (explanation) {
+        parts.push(`说明: ${explanation}`);
     }
     return parts.join(' | ');
 };

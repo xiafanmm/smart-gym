@@ -4,8 +4,10 @@ import { ArrowLeft, Award, Loader2, Bot, CheckCircle2, AlertCircle, Info, Downlo
 import VideoPlayer from './VideoPlayer';
 import AICoachChat from './AICoachChat';
 import { downloadMarkdownReport } from '../utils/reportExport';
+import { getMetricExplanation } from '../utils/metricExplanations';
 
 const MetricCard = ({ metric }) => {
+    const explanation = getMetricExplanation(metric.label);
     const statusColor =
         metric.status === '达标' || metric.status === '正常'
             ? 'text-green-400 border-green-500/30 bg-green-500/10'
@@ -31,6 +33,11 @@ const MetricCard = ({ metric }) => {
             </div>
             {metric.ideal && metric.ideal !== '—' && (
                 <div className="text-xs opacity-60">理想: {metric.ideal}</div>
+            )}
+            {explanation && (
+                <div className="mt-2 border-t border-current/10 pt-2 text-xs leading-relaxed opacity-70">
+                    {explanation}
+                </div>
             )}
         </div>
     );
