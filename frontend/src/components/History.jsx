@@ -10,6 +10,7 @@ import {
     RefreshCw,
     Upload,
 } from 'lucide-react';
+import { getClientId } from '../utils/clientIdentity';
 
 const STATUS_META = {
     completed: {
@@ -136,7 +137,8 @@ const History = () => {
         setError('');
 
         try {
-            const response = await fetch('/api/videos/history');
+            const params = new URLSearchParams({ user_id: getClientId() });
+            const response = await fetch(`/api/videos/history?${params.toString()}`);
             if (!response.ok) throw new Error('Failed to load history');
             const data = await response.json();
             setItems(Array.isArray(data.items) ? data.items : []);

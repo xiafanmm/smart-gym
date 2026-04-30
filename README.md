@@ -49,7 +49,7 @@ uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ## 🎨 3. 部署前端体验 (Frontend: React + Tailwind)
 
 前端部分负责暗色主题交互界面、上传与分析进度展示、Canvas 骨架叠加播放，以及 AI 教练对话面板。
-顶部导航提供“上传”和“历史”入口，历史页会读取后端 SQLite 中保存的分析任务。
+顶部导航提供“上传”和“历史”入口。前端会在本地浏览器生成匿名 `client_id`，历史页会读取该浏览器对应的分析任务。
 
 ### 步骤 3.1: 恢复所有 Node.js 依赖
 新开一个终端窗口（让后端那个终端保持运行），进入 `frontend` 目录：
@@ -81,7 +81,7 @@ npm run dev
 ---
 ## 💡 维护常见 Q&A
 **Q: 如何运行后端单元测试？**
-A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层、上传校验和核心动作评估策略。
+A: 进入 `backend` 后运行 `uv run pytest`。当前测试覆盖几何工具、SQLite 存储层、匿名历史过滤、上传校验和核心动作评估策略。
 
 **Q: 如何批量评测一批本地视频？**
 A: 先参考 `data/evaluation/manifest.example.json` 创建本地 `data/evaluation/manifest.json`，再进入 `backend` 运行：

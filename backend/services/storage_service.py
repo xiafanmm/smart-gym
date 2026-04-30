@@ -8,6 +8,7 @@ from typing import Any, Iterable
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DB_PATH = Path(os.getenv("SMART_GYM_DB_PATH", BACKEND_DIR / "data" / "smart_gym.sqlite3"))
+DEFAULT_USER_ID = "anonymous"
 
 
 def _now_iso() -> str:
@@ -27,6 +28,7 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS analysis_jobs (
                 video_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL DEFAULT 'anonymous',
                 original_filename TEXT NOT NULL DEFAULT '',
                 stored_filename TEXT NOT NULL,
                 action_type TEXT NOT NULL,
@@ -46,6 +48,28 @@ def init_db() -> None:
             )
             """
         )
+        _ensure_column(conn, "analysis_jobs", "user_id", "TEXT NOT NULL DEFAULT 'anonymous'")
+
+
+def normalize_user_id(user_id: str | None) -> str:
+    value = (user_id or "").strip()
+    if not value:
+        return DEFAULT_USER_ID
+    return value[:128]
+
+
+def _ensure_column(
+    conn: sqlite3.Connection,
+    table_name: str,
+    column_name: str,
+    column_definition: str,
+) -> None:
+    columns = {
+        row["name"]
+        for row in conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    }
+    if column_name not in columns:
+        conn.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}")
 
 
 def create_job(
@@ -55,13 +79,16 @@ def create_job(
     stored_filename: str,
     action_type: str,
     video_url: str,
+    user_id: str | None = None,
 ) -> None:
     timestamp = _now_iso()
+    normalized_user_id = normalize_user_id(user_id)
     with _connect() as conn:
         conn.execute(
             """
             INSERT INTO analysis_jobs (
                 video_id,
+                user_id,
                 original_filename,
                 stored_filename,
                 action_type,
@@ -71,10 +98,11 @@ def create_job(
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, 'processing', 0, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 'processing', 0, ?, ?, ?)
             """,
             (
                 video_id,
+                normalized_user_id,
                 original_filename,
                 stored_filename,
                 action_type,
@@ -172,17 +200,30 @@ def get_job(video_id: str) -> dict[str, Any] | None:
     return _row_to_job(row, include_poses=True)
 
 
-def list_jobs(limit: int = 50) -> list[dict[str, Any]]:
+def list_jobs(limit: int = 50, user_id: str | None = None) -> list[dict[str, Any]]:
     limit = max(1, min(200, int(limit)))
+    normalized_user_id = normalize_user_id(user_id) if user_id is not None else None
+
     with _connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT * FROM analysis_jobs
-            ORDER BY created_at DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
+        if normalized_user_id is None:
+            rows = conn.execute(
+                """
+                SELECT * FROM analysis_jobs
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM analysis_jobs
+                WHERE user_id = ? OR user_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (normalized_user_id, DEFAULT_USER_ID, limit),
+            ).fetchall()
 
     return [_row_to_job(row, include_poses=False) for row in rows]
 

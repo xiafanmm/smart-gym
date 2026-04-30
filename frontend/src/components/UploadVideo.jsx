@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UploadCloud, Video, AlertCircle, Loader2, Zap, CheckCircle2 } from 'lucide-react';
+import { getClientId } from '../utils/clientIdentity';
 
 const ACTION_GROUPS = [
     { group: '胸部', actions: [{ value: '卧推', desc: 'Bench Press' }, { value: '俯卧撑', desc: 'Push-up' }] },
@@ -77,6 +78,7 @@ const UploadVideo = () => {
         const formData = new FormData();
         formData.append('video', file);
         formData.append('action_type', actionType);
+        formData.append('user_id', getClientId());
         try {
             const response = await fetch('/api/upload', { method: 'POST', body: formData });
             if (!response.ok) {

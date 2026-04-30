@@ -146,6 +146,7 @@ async def upload_video(
     background_tasks: BackgroundTasks,
     video: UploadFile = File(...),
     action_type: str = Form(...),
+    user_id: str = Form("anonymous"),
 ):
     # 生成唯一的 ID
     video_id = str(uuid.uuid4())
@@ -164,6 +165,7 @@ async def upload_video(
         stored_filename=stored_filename,
         action_type=action_type,
         video_url=video_url,
+        user_id=user_id,
     )
 
     # 初始化任务进度追踪
@@ -213,8 +215,8 @@ async def get_video_report(video_id: str):
     }
 
 @app.get("/api/videos/history")
-async def get_video_history(limit: int = 50):
-    return {"items": list_jobs(limit=limit)}
+async def get_video_history(limit: int = 50, user_id: str | None = None):
+    return {"items": list_jobs(limit=limit, user_id=user_id)}
 
 class ChatRequest(BaseModel):
     chat_history: list[dict[str, str]]

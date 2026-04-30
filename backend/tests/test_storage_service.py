@@ -1,3 +1,5 @@
+import sqlite3
+
 from models import FramePose, Point
 from services import storage_service
 
@@ -28,6 +30,7 @@ def test_create_update_and_complete_job_round_trip(monkeypatch, tmp_path):
         stored_filename="video-1.mp4",
         action_type="深蹲",
         video_url="/static/uploads/video-1.mp4",
+        user_id="client-a",
     )
     storage_service.update_job_progress("video-1", 42)
     storage_service.complete_job(
@@ -44,6 +47,7 @@ def test_create_update_and_complete_job_round_trip(monkeypatch, tmp_path):
 
     assert db_path.exists()
     assert job["status"] == "completed"
+    assert job["user_id"] == "client-a"
     assert job["progress"] == 100
     assert job["score"] == 88
     assert job["detected_action"] == "深蹲"
@@ -95,3 +99,68 @@ def test_list_jobs_excludes_heavy_pose_payload(monkeypatch, tmp_path):
     assert len(jobs) == 1
     assert jobs[0]["video_id"] == "video-3"
     assert jobs[0]["poses"] == []
+
+
+def test_list_jobs_filters_by_user_and_keeps_legacy_anonymous_rows(monkeypatch, tmp_path):
+    configure_temp_db(monkeypatch, tmp_path)
+
+    for video_id, user_id in [
+        ("video-client-a", "client-a"),
+        ("video-client-b", "client-b"),
+        ("video-legacy", None),
+    ]:
+        storage_service.create_job(
+            video_id=video_id,
+            original_filename=f"{video_id}.mp4",
+            stored_filename=f"{video_id}.mp4",
+            action_type="深蹲",
+            video_url=f"/static/uploads/{video_id}.mp4",
+            user_id=user_id,
+        )
+
+    jobs = storage_service.list_jobs(limit=10, user_id="client-a")
+    video_ids = {job["video_id"] for job in jobs}
+
+    assert "video-client-a" in video_ids
+    assert "video-legacy" in video_ids
+    assert "video-client-b" not in video_ids
+
+
+def test_init_db_migrates_legacy_database_without_user_id(monkeypatch, tmp_path):
+    db_path = tmp_path / "legacy.sqlite3"
+    monkeypatch.setattr(storage_service, "DB_PATH", db_path)
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE analysis_jobs (
+                video_id TEXT PRIMARY KEY,
+                original_filename TEXT NOT NULL DEFAULT '',
+                stored_filename TEXT NOT NULL,
+                action_type TEXT NOT NULL,
+                status TEXT NOT NULL,
+                progress INTEGER NOT NULL DEFAULT 0,
+                video_url TEXT NOT NULL DEFAULT '',
+                poses_json TEXT NOT NULL DEFAULT '[]',
+                score INTEGER NOT NULL DEFAULT 0,
+                issues_json TEXT NOT NULL DEFAULT '[]',
+                metrics_json TEXT NOT NULL DEFAULT '[]',
+                initial_assessment TEXT NOT NULL DEFAULT '',
+                detected_action TEXT NOT NULL DEFAULT '',
+                error_message TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                completed_at TEXT
+            )
+            """
+        )
+
+    storage_service.init_db()
+
+    with storage_service._connect() as conn:
+        job_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(analysis_jobs)").fetchall()
+        }
+
+    assert "user_id" in job_columns
