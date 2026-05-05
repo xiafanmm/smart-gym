@@ -55,24 +55,6 @@
       "notes": "左右推起节奏或肘角明显不一致。"
     },
     {
-      "id": "pushup-good-01",
-      "video_path": "videos/pushup_good_01.mp4",
-      "action_type": "俯卧撑",
-      "label": "good",
-      "expected_min_score": 85,
-      "forbidden_issue_keywords": ["未下放到底", "身体不成直线"],
-      "notes": "侧面拍摄，肩、髋、踝保持直线。"
-    },
-    {
-      "id": "pushup-sagging-hip-01",
-      "video_path": "videos/pushup_sagging_hip_01.mp4",
-      "action_type": "俯卧撑",
-      "label": "sagging_hip",
-      "expected_max_score": 85,
-      "expected_issue_keywords": ["身体不成直线"],
-      "notes": "塌腰或撅臀，身体线条明显断开。"
-    },
-    {
       "id": "pullup-good-01",
       "video_path": "videos/pullup_good_01.mp4",
       "action_type": "引体向上",

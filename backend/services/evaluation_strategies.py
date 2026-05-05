@@ -243,51 +243,6 @@ class BenchPressStrategy(BaseActionStrategy):
         return score, issues, metrics
 
 
-class PushUpStrategy(BaseActionStrategy):
-    def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-        issues = []
-        score = 100
-        metrics = []
-
-        if len(poses) < 10:
-            return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
-
-        bottom_idx = max(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_shoulder", type('', (), {'y': -1})()).y)
-        frame = poses[bottom_idx]
-        kpts = frame.keypoints
-        t = frame.timestamp
-
-        if all(k in kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            elbow_angle = calculate_angle(kpts["left_shoulder"], kpts["left_elbow"], kpts["left_wrist"])
-            metrics.append({
-                "label": "最低点肘部角度",
-                "value": int(elbow_angle),
-                "unit": "°",
-                "ideal": "≤110°",
-                "status": "正常" if elbow_angle <= 110 else "偏差"
-            })
-            if elbow_angle > 110:
-                score -= 15
-                issues.append({"time": t, "issue": f"未下放到底，肘角为 {int(elbow_angle)}°，应 ≤ 110°。", "severity": "medium"})
-
-        if all(k in kpts for k in ["left_shoulder", "left_hip", "left_ankle"]):
-            body_angle = calculate_angle(kpts["left_shoulder"], kpts["left_hip"], kpts["left_ankle"])
-            metrics.append({
-                "label": "身体直线度",
-                "value": int(body_angle),
-                "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if body_angle > 160 else "偏差"
-            })
-            if body_angle <= 160:
-                score -= 15
-                issues.append({"time": t, "issue": f"身体不成直线，躯干角为 {int(body_angle)}°，应 > 160°。", "severity": "medium"})
-
-        if score < 0:
-            score = 0
-        return score, issues, metrics
-
-
 class PullUpStrategy(BaseActionStrategy):
     def evaluate(self, poses: List[FramePose]) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
         issues = []
@@ -406,7 +361,6 @@ STRATEGY_MAP = {
     "深蹲": SquatStrategy,
     "硬拉": DeadliftStrategy,
     "卧推": BenchPressStrategy,
-    "俯卧撑": PushUpStrategy,
     "引体向上": PullUpStrategy,
     "二头弯举": BicepCurlStrategy,
 }

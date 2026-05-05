@@ -79,9 +79,9 @@ def test_list_jobs_excludes_heavy_pose_payload(monkeypatch, tmp_path):
 
     storage_service.create_job(
         video_id="video-3",
-        original_filename="pushup.mp4",
+        original_filename="bench.mp4",
         stored_filename="video-3.mp4",
-        action_type="俯卧撑",
+        action_type="卧推",
         video_url="/static/uploads/video-3.mp4",
     )
     storage_service.complete_job(
@@ -91,7 +91,7 @@ def test_list_jobs_excludes_heavy_pose_payload(monkeypatch, tmp_path):
         issues=[],
         metrics=[],
         initial_assessment="动作稳定。",
-        detected_action="俯卧撑",
+        detected_action="卧推",
     )
 
     jobs = storage_service.list_jobs(limit=10)

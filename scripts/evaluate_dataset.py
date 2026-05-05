@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
 DEFAULT_MANIFEST = REPO_ROOT / "data" / "evaluation" / "manifest.json"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "evaluation" / "results" / "latest_results.csv"
-SUPPORTED_ACTION_TYPES = {"深蹲", "硬拉", "卧推", "俯卧撑", "引体向上", "二头弯举"}
+SUPPORTED_ACTION_TYPES = {"深蹲", "硬拉", "卧推", "引体向上", "二头弯举"}
 
 sys.path.insert(0, str(BACKEND_DIR))
 

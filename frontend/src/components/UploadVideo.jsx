@@ -4,7 +4,7 @@ import { UploadCloud, Video, AlertCircle, Loader2, Zap, CheckCircle2 } from 'luc
 import { getClientId } from '../utils/clientIdentity';
 
 const ACTION_GROUPS = [
-    { group: '胸部', actions: [{ value: '卧推', desc: 'Bench Press' }, { value: '俯卧撑', desc: 'Push-up' }] },
+    { group: '胸部', actions: [{ value: '卧推', desc: 'Bench Press' }] },
     { group: '背部', actions: [{ value: '引体向上', desc: 'Pull-up' }] },
     { group: '手臂', actions: [{ value: '二头弯举', desc: 'Bicep Curl' }] },
     { group: '腿部', actions: [{ value: '深蹲', desc: 'Squat' }, { value: '硬拉', desc: 'Deadlift' }] },

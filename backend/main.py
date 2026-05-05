@@ -39,7 +39,7 @@ init_db()
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 UPLOAD_CHUNK_SIZE = 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".mkv"}
-SUPPORTED_ACTION_TYPES = ("深蹲", "硬拉", "卧推", "俯卧撑", "引体向上", "二头弯举")
+SUPPORTED_ACTION_TYPES = ("深蹲", "硬拉", "卧推", "引体向上", "二头弯举")
 
 # 挂载静态文件目录以向前端提供视频
 app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="static_uploads")

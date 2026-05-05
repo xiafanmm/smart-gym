@@ -12,18 +12,17 @@
 
 ## 动作范围
 
-当前只评测 6 个核心动作：
+当前只评测 5 个核心动作：
 
 ```text
 深蹲
 硬拉
 卧推
-俯卧撑
 引体向上
 二头弯举
 ```
 
-每个动作先准备 2 个视频：1 个标准动作，1 个典型错误动作。第一版共 12 个视频即可。
+每个动作先准备 2 个视频：1 个标准动作，1 个典型错误动作。第一版共 10 个视频即可。
 
 ## 文件结构
 
@@ -50,7 +49,6 @@ data/evaluation/
 | 深蹲 | `squat_good_01.mp4` | `squat_insufficient_depth_01.mp4` |
 | 硬拉 | `deadlift_good_01.mp4` | `deadlift_hip_rise_01.mp4` |
 | 卧推 | `bench_good_01.mp4` | `bench_asymmetry_01.mp4` |
-| 俯卧撑 | `pushup_good_01.mp4` | `pushup_sagging_hip_01.mp4` |
 | 引体向上 | `pullup_good_01.mp4` | `pullup_incomplete_top_01.mp4` |
 | 二头弯举 | `bicep_curl_good_01.mp4` | `bicep_curl_swing_01.mp4` |
 
@@ -60,7 +58,7 @@ data/evaluation/
 - 固定机位，不要手持追拍。
 - 视频尽量控制在 5 到 20 秒。
 - 光线充足，避免黑衣黑背景。
-- 深蹲、硬拉、俯卧撑、二头弯举优先侧面拍摄。
+- 深蹲、硬拉、二头弯举优先侧面拍摄。
 - 卧推优先横向或斜侧拍摄，左右手臂都要可见。
 - 引体向上优先正面或斜侧拍摄，肩、肘、手腕都要可见。
 
@@ -77,7 +75,7 @@ cp data/evaluation/manifest.example.json data/evaluation/manifest.json
 
 - `id`：样本唯一编号。
 - `video_path`：相对于 `manifest.json` 的视频路径。
-- `action_type`：动作类型，必须是 6 个核心动作之一。
+- `action_type`：动作类型，必须是 5 个核心动作之一。
 - `label`：人工标签，例如 `good`、`hip_rise`。
 - `expected_min_score`：标准动作的最低期望分。
 - `expected_max_score`：错误动作的最高期望分。

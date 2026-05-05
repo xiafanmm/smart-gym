@@ -118,7 +118,7 @@ Actor: 用户
 
 ### 问题背景
 
-- 系统聚焦 6 种核心健身动作，每种动作的评估逻辑完全不同
+- 系统聚焦 5 种核心健身动作，每种动作的评估逻辑完全不同
 - 若用 `if/elif` 堆砌所有动作，代码将极难维护，且每次新增动作都要改动核心逻辑
 
 ### 策略模式结构（UML 类图）
@@ -158,7 +158,7 @@ STRATEGY_MAP = {
     "深蹲": SquatStrategy,
     "硬拉": DeadliftStrategy,
     "卧推": BenchPressStrategy,
-    # ... 6 种核心动作
+    # ... 5 种核心动作
 }
 strategy_cls = STRATEGY_MAP.get(action_name)
 score, issues, metrics = strategy_cls().evaluate(poses)
@@ -464,7 +464,7 @@ interpolatedKeypoints[name] = {
 - [x] 需求分析与系统架构设计（分层架构）
 - [x] Pydantic 数据模型定义（类型安全契约）
 - [x] MediaPipe 骨架提取 + EMA 平滑
-- [x] Strategy 模式评估引擎（6 种核心动作）
+- [x] Strategy 模式评估引擎（5 种核心动作）
 - [x] 结构化 Metrics 输出（规则引擎 × LLM 联合）
 - [x] 动作次数自动估算（均值过零点法）
 - [x] RESTful API 设计（上传 / 状态 / 报告 / 对话）
@@ -523,7 +523,6 @@ BaseActionStrategy
     ├── SquatStrategy         深蹲
     ├── DeadliftStrategy      硬拉
     ├── BenchPressStrategy    卧推
-    ├── PushUpStrategy        俯卧撑
     ├── PullUpStrategy        引体向上
     └── BicepCurlStrategy     哑铃弯举
 ```
