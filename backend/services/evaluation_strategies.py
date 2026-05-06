@@ -252,41 +252,82 @@ class PullUpStrategy(BaseActionStrategy):
         if len(poses) < 10:
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
 
-        def wrist_y(i):
-            return poses[i].keypoints.get("left_wrist", type('', (), {'y': 0.5})()).y
+        def average_y(kpts: Dict[str, Point], names: list[str], *, threshold: float = 0.5) -> float:
+            values = [
+                kpts[name].y
+                for name in names
+                if name in kpts and is_point_visible(kpts[name], threshold=threshold)
+            ]
+            return sum(values) / len(values) if values else 0.5
 
-        top_idx = min(range(len(poses)), key=wrist_y)
-        bottom_idx = max(range(len(poses)), key=wrist_y)
+        def shoulder_y(i):
+            return average_y(poses[i].keypoints, ["left_shoulder", "right_shoulder"])
+
+        def arm_angles(kpts: Dict[str, Point]) -> list[float]:
+            angles = []
+            for side in ("left", "right"):
+                names = [f"{side}_shoulder", f"{side}_elbow", f"{side}_wrist"]
+                if all(name in kpts and is_point_visible(kpts[name]) for name in names):
+                    angles.append(calculate_angle(kpts[names[0]], kpts[names[1]], kpts[names[2]]))
+            return angles
+
+        top_idx = min(range(len(poses)), key=shoulder_y)
+        bottom_idx = max(range(len(poses)), key=shoulder_y)
 
         top_kpts = poses[top_idx].keypoints
         t_top = poses[top_idx].timestamp
-        if all(k in top_kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            top_elbow_angle = calculate_angle(top_kpts["left_shoulder"], top_kpts["left_elbow"], top_kpts["left_wrist"])
+        top_angles = arm_angles(top_kpts)
+        top_shoulder_y = average_y(top_kpts, ["left_shoulder", "right_shoulder"])
+        top_wrist_y = average_y(top_kpts, ["left_wrist", "right_wrist"], threshold=0.5)
+        top_height_gap = top_shoulder_y - top_wrist_y
+        top_height_ok = top_height_gap <= 0.02
+
+        metrics.append({
+            "label": "顶部肩腕高度差",
+            "value": round(top_height_gap, 3),
+            "ideal": "≤0.02",
+            "status": "正常" if top_height_ok else "偏差"
+        })
+
+        top_elbow_ok = True
+        if top_angles:
+            top_elbow_angle = min(top_angles)
             metrics.append({
                 "label": "顶部肘角",
                 "value": int(top_elbow_angle),
                 "unit": "°",
-                "ideal": "<90°",
-                "status": "正常" if top_elbow_angle < 90 else "偏差"
+                "ideal": "≤110°",
+                "status": "正常" if top_elbow_angle <= 110 else "偏差"
             })
-            if top_elbow_angle >= 90:
-                score -= 20
-                issues.append({"time": t_top, "issue": f"未拉到位，下巴未过横杆，顶部肘角为 {int(top_elbow_angle)}°，应 < 90°。", "severity": "high"})
+            top_elbow_ok = top_elbow_angle <= 110
+
+        if not top_height_ok or not top_elbow_ok:
+            score -= 20
+            issues.append({
+                "time": t_top,
+                "issue": (
+                    "未拉到位，顶部肩膀与手腕高度差为 "
+                    f"{top_height_gap:.3f}，顶部肘角为 "
+                    f"{int(top_elbow_angle) if top_angles else '未知'}°。"
+                ),
+                "severity": "high"
+            })
 
         bot_kpts = poses[bottom_idx].keypoints
         t_bot = poses[bottom_idx].timestamp
-        if all(k in bot_kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            bot_elbow_angle = calculate_angle(bot_kpts["left_shoulder"], bot_kpts["left_elbow"], bot_kpts["left_wrist"])
+        bottom_angles = arm_angles(bot_kpts)
+        if bottom_angles:
+            bot_elbow_angle = max(bottom_angles)
             metrics.append({
                 "label": "底部伸展角",
                 "value": int(bot_elbow_angle),
                 "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if bot_elbow_angle > 160 else "偏差"
+                "ideal": "≥160°",
+                "status": "正常" if bot_elbow_angle >= 160 else "偏差"
             })
-            if bot_elbow_angle <= 160:
+            if bot_elbow_angle < 160:
                 score -= 15
-                issues.append({"time": t_bot, "issue": f"底部未完全伸展，肘角为 {int(bot_elbow_angle)}°，应 > 160°。", "severity": "medium"})
+                issues.append({"time": t_bot, "issue": f"底部未完全伸展，肘角为 {int(bot_elbow_angle)}°，应 ≥ 160°。", "severity": "medium"})
 
         if score < 0:
             score = 0

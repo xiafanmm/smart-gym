@@ -106,3 +106,10 @@ data/evaluation/results/latest_results.csv
 ```
 
 终端会打印按动作和标签聚合的表格，后续可以直接放进答辩材料。
+
+CSV 中最关键的是 `score`、`checks_passed`、`issues` 和 `metrics`：
+
+- `score` 是规则引擎给出的动作分数。
+- `checks_passed` 表示结果是否符合 manifest 中写的人工预期。
+- `issues` 是具体扣分原因。
+- `metrics` 是触发判断的关键指标数值。

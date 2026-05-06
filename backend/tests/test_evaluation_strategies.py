@@ -139,6 +139,60 @@ def make_pullup_sequence(top_phase: str = "top") -> list[FramePose]:
     return frames
 
 
+def pullup_bar_grip_frame(
+    *,
+    timestamp: float,
+    phase: str,
+    top_gap: float = 0.01,
+    noisy_left_bottom: bool = False,
+) -> FramePose:
+    if phase == "top":
+        wrist_y = 0.34
+        shoulder_y = wrist_y + top_gap
+        return FramePose(
+            timestamp=timestamp,
+            keypoints={
+                "left_shoulder": point(0.42, shoulder_y),
+                "left_elbow": point(0.36, shoulder_y + 0.06),
+                "left_wrist": point(0.42, wrist_y),
+                "right_shoulder": point(0.58, shoulder_y),
+                "right_elbow": point(0.64, shoulder_y + 0.06),
+                "right_wrist": point(0.58, wrist_y),
+            },
+        )
+
+    left_visibility = 0.4 if noisy_left_bottom else 0.95
+    left_elbow_y = 0.56 if noisy_left_bottom else 0.45
+    return FramePose(
+        timestamp=timestamp,
+        keypoints={
+            "left_shoulder": point(0.42, 0.55),
+            "left_elbow": point(0.36, left_elbow_y, visibility=left_visibility),
+            "left_wrist": point(0.43, 0.34, visibility=left_visibility),
+            "right_shoulder": point(0.58, 0.55),
+            "right_elbow": point(0.58, 0.45),
+            "right_wrist": point(0.58, 0.34),
+        },
+    )
+
+
+def make_pullup_bar_grip_sequence(*, top_gap: float = 0.01) -> list[FramePose]:
+    frames = [
+        pullup_bar_grip_frame(
+            timestamp=i / 30.0,
+            phase="bottom",
+            noisy_left_bottom=True,
+        )
+        for i in range(12)
+    ]
+    frames[5] = pullup_bar_grip_frame(
+        timestamp=5 / 30.0,
+        phase="top",
+        top_gap=top_gap,
+    )
+    return frames
+
+
 def bicep_frame(
     *,
     timestamp: float,
@@ -295,6 +349,30 @@ def test_pullup_strategy_flags_incomplete_top_position():
 
     assert score == 80
     assert top_metric["status"] == "偏差"
+    assert any("未拉到位" in issue["issue"] for issue in issues)
+
+
+def test_pullup_strategy_uses_shoulder_height_and_visible_arm_for_bar_grip():
+    score, issues, metrics = PullUpStrategy().evaluate(make_pullup_bar_grip_sequence())
+
+    top_height_metric = next(m for m in metrics if m["label"] == "顶部肩腕高度差")
+    bottom_metric = next(m for m in metrics if m["label"] == "底部伸展角")
+
+    assert score == 100
+    assert issues == []
+    assert top_height_metric["status"] == "正常"
+    assert bottom_metric["status"] == "正常"
+
+
+def test_pullup_strategy_flags_incomplete_top_height_even_with_bent_elbows():
+    score, issues, metrics = PullUpStrategy().evaluate(make_pullup_bar_grip_sequence(top_gap=0.05))
+
+    top_height_metric = next(m for m in metrics if m["label"] == "顶部肩腕高度差")
+    top_elbow_metric = next(m for m in metrics if m["label"] == "顶部肘角")
+
+    assert score == 80
+    assert top_height_metric["status"] == "偏差"
+    assert top_elbow_metric["status"] == "正常"
     assert any("未拉到位" in issue["issue"] for issue in issues)
 
 

@@ -34,6 +34,8 @@ class EvalResult:
     score: int | None
     detected_action: str
     issue_count: int
+    issues: str
+    metrics: str
     expected_min_score: int | None
     expected_max_score: int | None
     checks_passed: bool
@@ -191,7 +193,7 @@ def evaluate_item(
     try:
         video_path = resolve_video_path(item, manifest_dir)
         poses = process_video_and_extract_poses(str(video_path))
-        score, issues, _metrics, detected_action = evaluate_action(
+        score, issues, metrics, detected_action = evaluate_action(
             poses,
             action_type=action_type,
         )
@@ -204,6 +206,8 @@ def evaluate_item(
             score=score,
             detected_action=detected_action,
             issue_count=len(issues),
+            issues=json.dumps(issues, ensure_ascii=False),
+            metrics=json.dumps(metrics, ensure_ascii=False),
             expected_min_score=expected_min_score,
             expected_max_score=expected_max_score,
             checks_passed=checks_passed,
@@ -218,6 +222,8 @@ def evaluate_item(
             score=None,
             detected_action="",
             issue_count=0,
+            issues="[]",
+            metrics="[]",
             expected_min_score=expected_min_score,
             expected_max_score=expected_max_score,
             checks_passed=False,
@@ -259,6 +265,8 @@ def write_csv(results: list[EvalResult], output_path: Path) -> None:
                 "score",
                 "detected_action",
                 "issue_count",
+                "issues",
+                "metrics",
                 "expected_min_score",
                 "expected_max_score",
                 "checks_passed",
