@@ -308,6 +308,17 @@ def test_squat_strategy_passes_when_hip_is_below_knee():
     assert depth_metric["status"] == "达标"
 
 
+def test_squat_strategy_allows_small_depth_projection_tolerance():
+    score, issues, metrics = SquatStrategy().evaluate(make_squat_sequence(hip_y=0.625))
+
+    depth_metric = next(m for m in metrics if m["label"] == "髋部深度")
+
+    assert score == 100
+    assert issues == []
+    assert depth_metric["status"] == "达标"
+    assert depth_metric["value"] == "接近膝盖"
+
+
 def test_squat_strategy_flags_insufficient_depth():
     score, issues, metrics = SquatStrategy().evaluate(make_squat_sequence(hip_y=0.5))
 

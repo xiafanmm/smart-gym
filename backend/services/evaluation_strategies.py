@@ -51,6 +51,7 @@ class SquatStrategy(BaseActionStrategy):
         issues = []
         score = 100
         metrics = []
+        depth_tolerance = 0.03
 
         if len(poses) < 10:
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
@@ -73,43 +74,72 @@ class SquatStrategy(BaseActionStrategy):
         kpts = deep_frame.keypoints
         time_sec = deep_frame.timestamp
 
-        if "left_hip" in kpts and "left_knee" in kpts and "left_ankle" in kpts:
-            hip = kpts["left_hip"]
-            knee = kpts["left_knee"]
-            ankle = kpts["left_ankle"]
-
-            if is_point_visible(hip) and is_point_visible(knee):
-                hip_below = hip.y >= knee.y
-                metrics.append({
-                    "label": "髋部深度",
-                    "value": "低于膝盖" if hip_below else "高于膝盖",
-                    "ideal": "低于膝盖",
-                    "status": "达标" if hip_below else "不足"
-                })
-                if not hip_below:
-                    score -= 15
-                    issues.append({
-                        "time": time_sec,
-                        "issue": "下蹲深度不够（半蹲）。理想的标准深蹲中，您的髋部折痕应该低于膝盖的最高点。",
-                        "severity": "medium"
+        depth_measurements = []
+        for side in ("left", "right"):
+            hip_name = f"{side}_hip"
+            knee_name = f"{side}_knee"
+            if hip_name in kpts and knee_name in kpts:
+                hip = kpts[hip_name]
+                knee = kpts[knee_name]
+                if is_point_visible(hip) and is_point_visible(knee):
+                    depth_measurements.append({
+                        "side": side,
+                        "hip": hip,
+                        "knee": knee,
+                        "margin": hip.y - knee.y,
                     })
 
-            if is_point_visible(hip) and is_point_visible(knee) and is_point_visible(ankle):
-                leg_angle = calculate_angle(hip, knee, ankle, use_z=False)
-                metrics.append({
-                    "label": "最低点膝盖角度",
-                    "value": int(leg_angle),
-                    "unit": "°",
-                    "ideal": "≥50°",
-                    "status": "正常" if leg_angle >= 50 else "偏差"
+        best_depth = max(depth_measurements, key=lambda item: item["margin"]) if depth_measurements else None
+        if best_depth:
+            hip_below = best_depth["margin"] >= -depth_tolerance
+            if best_depth["margin"] >= 0:
+                depth_value = "低于膝盖"
+            elif hip_below:
+                depth_value = "接近膝盖"
+            else:
+                depth_value = "高于膝盖"
+
+            metrics.append({
+                "label": "髋部深度",
+                "value": depth_value,
+                "ideal": "低于或接近膝盖",
+                "status": "达标" if hip_below else "不足"
+            })
+            if not hip_below:
+                score -= 15
+                issues.append({
+                    "time": time_sec,
+                    "issue": "下蹲深度不够（半蹲）。理想的标准深蹲中，您的髋部折痕应该低于或接近膝盖的最高点。",
+                    "severity": "medium"
                 })
-                if leg_angle < 50:
-                    score -= 10
-                    issues.append({
-                        "time": time_sec,
-                        "issue": f"膝盖夹角过小 ({int(leg_angle)}°)，重心或有前倾风险。请保持膝盖与脚尖方向一致，不要过度内扣。",
-                        "severity": "medium"
+
+        if best_depth:
+            side = best_depth["side"]
+            hip_name = f"{side}_hip"
+            knee_name = f"{side}_knee"
+            ankle_name = f"{side}_ankle"
+
+            if ankle_name in kpts:
+                hip = kpts[hip_name]
+                knee = kpts[knee_name]
+                ankle = kpts[ankle_name]
+
+                if is_point_visible(hip) and is_point_visible(knee) and is_point_visible(ankle):
+                    leg_angle = calculate_angle(hip, knee, ankle, use_z=False)
+                    metrics.append({
+                        "label": "最低点膝盖角度",
+                        "value": int(leg_angle),
+                        "unit": "°",
+                        "ideal": "≥50°",
+                        "status": "正常" if leg_angle >= 50 else "偏差"
                     })
+                    if leg_angle < 50:
+                        score -= 10
+                        issues.append({
+                            "time": time_sec,
+                            "issue": f"膝盖夹角过小 ({int(leg_angle)}°)，重心或有前倾风险。请保持膝盖与脚尖方向一致，不要过度内扣。",
+                            "severity": "medium"
+                        })
 
         if score < 0:
             score = 0
