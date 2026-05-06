@@ -75,6 +75,32 @@ def make_deadlift_sequence(mid_shoulder_y: float) -> list[FramePose]:
     return frames
 
 
+def make_deadlift_early_hip_rise_sequence() -> list[FramePose]:
+    frames = [
+        deadlift_frame(timestamp=i / 30.0, shoulder_y=0.58, hip_y=0.68, wrist_y=0.84)
+        for i in range(12)
+    ]
+    frames[5] = deadlift_frame(
+        timestamp=5 / 30.0,
+        shoulder_y=0.58,
+        hip_y=0.56,
+        wrist_y=0.84,
+    )
+    frames[8] = deadlift_frame(
+        timestamp=8 / 30.0,
+        shoulder_y=0.45,
+        hip_y=0.55,
+        wrist_y=0.70,
+    )
+    frames[11] = deadlift_frame(
+        timestamp=11 / 30.0,
+        shoulder_y=0.25,
+        hip_y=0.50,
+        wrist_y=0.40,
+    )
+    return frames
+
+
 def bench_frame(
     *,
     timestamp: float,
@@ -373,6 +399,18 @@ def test_deadlift_strategy_flags_hip_rising_too_early():
     assert score == 75
     assert shoulder_metric["status"] == "偏差"
     assert any("髋部抬起过快" in issue["issue"] for issue in issues)
+
+
+def test_deadlift_strategy_flags_early_hip_rise_before_bar_moves():
+    score, issues, metrics = DeadliftStrategy().evaluate(
+        make_deadlift_early_hip_rise_sequence()
+    )
+
+    early_metric = next(m for m in metrics if m["label"] == "起拉早期髋肩同步")
+
+    assert score == 75
+    assert early_metric["status"] == "偏差"
+    assert any("起拉早期髋部抬起过快" in issue["issue"] for issue in issues)
 
 
 def test_bench_press_strategy_passes_when_depth_and_symmetry_are_valid():

@@ -155,6 +155,59 @@ class DeadliftStrategy(BaseActionStrategy):
         if len(poses) < 10:
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
 
+        pull_samples = []
+        for idx, frame in enumerate(poses):
+            kpts = frame.keypoints
+            names = ["left_shoulder", "left_hip", "left_knee", "left_wrist"]
+            if all(name in kpts and is_point_visible(kpts[name], threshold=0.5) for name in names):
+                pull_samples.append({
+                    "idx": idx,
+                    "frame": frame,
+                    "shoulder": kpts["left_shoulder"],
+                    "hip": kpts["left_hip"],
+                    "knee": kpts["left_knee"],
+                    "wrist": kpts["left_wrist"],
+                })
+
+        if pull_samples:
+            setup_window = pull_samples[:max(1, len(pull_samples) // 3)]
+            setup_sample = max(setup_window, key=lambda sample: sample["hip"].y)
+            early_window = [
+                sample for sample in pull_samples
+                if setup_sample["frame"].timestamp <= sample["frame"].timestamp <= setup_sample["frame"].timestamp + 2.0
+            ]
+
+            worst_early_sample = None
+            worst_hip_shoulder_gap = 0.0
+            for sample in early_window:
+                hip_rise = setup_sample["hip"].y - sample["hip"].y
+                shoulder_rise = setup_sample["shoulder"].y - sample["shoulder"].y
+                wrist_rise = setup_sample["wrist"].y - sample["wrist"].y
+
+                if hip_rise >= 0.04 and wrist_rise <= 0.08:
+                    hip_shoulder_gap = hip_rise - shoulder_rise
+                    if hip_shoulder_gap > worst_hip_shoulder_gap:
+                        worst_hip_shoulder_gap = hip_shoulder_gap
+                        worst_early_sample = sample
+
+            early_sync_ok = worst_hip_shoulder_gap <= 0.06
+            metrics.append({
+                "label": "起拉早期髋肩同步",
+                "value": round(worst_hip_shoulder_gap, 3),
+                "ideal": "≤0.06",
+                "status": "正常" if early_sync_ok else "偏差"
+            })
+            if not early_sync_ok and worst_early_sample:
+                score -= 25
+                issues.append({
+                    "time": worst_early_sample["frame"].timestamp,
+                    "issue": (
+                        "起拉早期髋部抬起过快。杠铃尚未明显离地时，髋部已经先于肩部上移，"
+                        "容易把发力转移到下背部。"
+                    ),
+                    "severity": "high"
+                })
+
         mid_pull_idx = -1
         for idx, frame in enumerate(poses):
             kpts = frame.keypoints
@@ -180,12 +233,14 @@ class DeadliftStrategy(BaseActionStrategy):
                         "status": "正常" if shoulder_ok else "偏差"
                     })
                     if not shoulder_ok:
-                        score -= 25
-                        issues.append({
-                            "time": mid_frame.timestamp,
-                            "issue": "起步髋部抬起过快（先撅屁股后拉杠）。导致杠铃过膝时，您的肩膀高度低于臀部，极易对下背部造成损伤。",
-                            "severity": "high"
-                        })
+                        has_early_hip_rise_issue = any("髋部抬起过快" in issue["issue"] for issue in issues)
+                        if not has_early_hip_rise_issue:
+                            score -= 25
+                            issues.append({
+                                "time": mid_frame.timestamp,
+                                "issue": "起步髋部抬起过快（先撅屁股后拉杠）。导致杠铃过膝时，您的肩膀高度低于臀部，极易对下背部造成损伤。",
+                                "severity": "high"
+                            })
 
         min_shoulder_y = float('inf')
         lockout_idx = -1
