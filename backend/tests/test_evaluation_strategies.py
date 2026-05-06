@@ -242,6 +242,62 @@ def make_bicep_sequence(*, unstable_shoulders: bool = False) -> list[FramePose]:
     return frames
 
 
+def bicep_angle_frame(
+    *,
+    timestamp: float,
+    elbow_angle: float,
+    forearm_length: float,
+    shoulder_x: float = 0.50,
+) -> FramePose:
+    import math
+
+    elbow_x = 0.50
+    elbow_y = 0.50
+    wrist_x = elbow_x + math.sin(math.radians(elbow_angle)) * forearm_length
+    wrist_y = elbow_y - math.cos(math.radians(elbow_angle)) * forearm_length
+    return FramePose(
+        timestamp=timestamp,
+        keypoints={
+            "left_shoulder": point(shoulder_x, 0.30),
+            "left_elbow": point(elbow_x, elbow_y),
+            "left_wrist": point(wrist_x, wrist_y),
+        },
+    )
+
+
+def make_bicep_projection_sequence() -> list[FramePose]:
+    frames = [
+        bicep_angle_frame(
+            timestamp=i / 30.0,
+            elbow_angle=135,
+            forearm_length=0.20,
+            shoulder_x=0.50,
+        )
+        for i in range(12)
+    ]
+    frames[3] = bicep_angle_frame(
+        timestamp=3 / 30.0,
+        elbow_angle=80,
+        forearm_length=0.65,
+    )
+    frames[5] = bicep_angle_frame(
+        timestamp=5 / 30.0,
+        elbow_angle=65,
+        forearm_length=0.20,
+    )
+    frames[8] = bicep_angle_frame(
+        timestamp=8 / 30.0,
+        elbow_angle=120,
+        forearm_length=0.80,
+    )
+    frames[10] = bicep_angle_frame(
+        timestamp=10 / 30.0,
+        elbow_angle=140,
+        forearm_length=0.20,
+    )
+    return frames
+
+
 def test_squat_strategy_passes_when_hip_is_below_knee():
     score, issues, metrics = SquatStrategy().evaluate(make_squat_sequence(hip_y=0.8))
 
@@ -398,3 +454,17 @@ def test_bicep_curl_strategy_flags_shoulder_swing():
     assert score == 85
     assert stability_metric["status"] == "偏差"
     assert any("身体借力过多" in issue["issue"] for issue in issues)
+
+
+def test_bicep_curl_strategy_uses_angle_extremes_instead_of_wrist_height():
+    score, issues, metrics = BicepCurlStrategy().evaluate(make_bicep_projection_sequence())
+
+    top_metric = next(m for m in metrics if m["label"] == "顶部弯举角度")
+    bottom_metric = next(m for m in metrics if m["label"] == "底部伸展角度")
+
+    assert score == 100
+    assert issues == []
+    assert top_metric["status"] == "正常"
+    assert 64 <= top_metric["value"] <= 65
+    assert bottom_metric["status"] == "正常"
+    assert bottom_metric["value"] == 140

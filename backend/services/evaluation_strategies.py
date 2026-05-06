@@ -343,55 +343,70 @@ class BicepCurlStrategy(BaseActionStrategy):
         if len(poses) < 10:
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
 
-        def wrist_y(i):
-            return poses[i].keypoints.get("left_wrist", type('', (), {'y': 0.5})()).y
+        arm_samples: dict[str, list[dict[str, Any]]] = {"left": [], "right": []}
+        for idx, frame in enumerate(poses):
+            kpts = frame.keypoints
+            for side in ("left", "right"):
+                names = [f"{side}_shoulder", f"{side}_elbow", f"{side}_wrist"]
+                if all(name in kpts and is_point_visible(kpts[name], threshold=0.5) for name in names):
+                    arm_samples[side].append({
+                        "idx": idx,
+                        "time": frame.timestamp,
+                        "angle": calculate_angle(kpts[names[0]], kpts[names[1]], kpts[names[2]]),
+                        "shoulder_x": kpts[names[0]].x,
+                    })
 
-        top_idx = min(range(len(poses)), key=wrist_y)
-        bottom_idx = max(range(len(poses)), key=wrist_y)
+        visible_sides = [side for side, samples in arm_samples.items() if samples]
+        if not visible_sides:
+            return 50, [{"time": 0, "issue": "无法清晰捕捉到手臂关键关节（肩/肘/腕）。", "severity": "high"}], []
 
-        top_kpts = poses[top_idx].keypoints
-        t_top = poses[top_idx].timestamp
-        if all(k in top_kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            top_angle = calculate_angle(top_kpts["left_shoulder"], top_kpts["left_elbow"], top_kpts["left_wrist"])
-            metrics.append({
-                "label": "顶部弯举角度",
-                "value": int(top_angle),
-                "unit": "°",
-                "ideal": "<60°",
-                "status": "正常" if top_angle < 60 else "偏差"
-            })
-            if top_angle >= 60:
-                score -= 20
-                issues.append({"time": t_top, "issue": f"弯举幅度不足，顶部肘角为 {int(top_angle)}°，应 < 60°。", "severity": "high"})
+        active_side = max(
+            visible_sides,
+            key=lambda side: max(sample["angle"] for sample in arm_samples[side]) -
+            min(sample["angle"] for sample in arm_samples[side]),
+        )
+        samples = arm_samples[active_side]
 
-        bot_kpts = poses[bottom_idx].keypoints
-        t_bot = poses[bottom_idx].timestamp
-        if all(k in bot_kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            bot_angle = calculate_angle(bot_kpts["left_shoulder"], bot_kpts["left_elbow"], bot_kpts["left_wrist"])
-            metrics.append({
-                "label": "底部伸展角度",
-                "value": int(bot_angle),
-                "unit": "°",
-                "ideal": ">160°",
-                "status": "正常" if bot_angle > 160 else "偏差"
-            })
-            if bot_angle <= 160:
-                score -= 10
-                issues.append({"time": t_bot, "issue": f"底部未完全伸展，肘角为 {int(bot_angle)}°，应 > 160°。", "severity": "low"})
+        top_sample = min(samples, key=lambda sample: sample["angle"])
+        bottom_sample = max(samples, key=lambda sample: sample["angle"])
 
-        shoulder_xs = [p.keypoints["left_shoulder"].x for p in poses if "left_shoulder" in p.keypoints]
+        top_angle = top_sample["angle"]
+        metrics.append({
+            "label": "顶部弯举角度",
+            "value": int(top_angle),
+            "unit": "°",
+            "ideal": "≤70°",
+            "status": "正常" if top_angle <= 70 else "偏差"
+        })
+        if top_angle > 70:
+            score -= 20
+            issues.append({"time": top_sample["time"], "issue": f"弯举幅度不足，顶部肘角为 {int(top_angle)}°，应 ≤ 70°。", "severity": "high"})
+
+        bot_angle = bottom_sample["angle"]
+        metrics.append({
+            "label": "底部伸展角度",
+            "value": int(bot_angle),
+            "unit": "°",
+            "ideal": "≥130°",
+            "status": "正常" if bot_angle >= 130 else "偏差"
+        })
+        if bot_angle < 130:
+            score -= 10
+            issues.append({"time": bottom_sample["time"], "issue": f"底部未完全伸展，肘角为 {int(bot_angle)}°，应 ≥ 130°。", "severity": "low"})
+
+        shoulder_xs = [sample["shoulder_x"] for sample in samples]
         if len(shoulder_xs) > 5:
             mean_x = sum(shoulder_xs) / len(shoulder_xs)
             std_x = (sum((x - mean_x) ** 2 for x in shoulder_xs) / len(shoulder_xs)) ** 0.5
             metrics.append({
                 "label": "肩膀稳定性（X轴标准差）",
                 "value": round(std_x, 3),
-                "ideal": "≤0.04",
-                "status": "正常" if std_x <= 0.04 else "偏差"
+                "ideal": "≤0.08",
+                "status": "正常" if std_x <= 0.08 else "偏差"
             })
-            if std_x > 0.04:
+            if std_x > 0.08:
                 score -= 15
-                issues.append({"time": poses[0].timestamp, "issue": f"身体借力过多，肩膀X轴标准差为 {std_x:.3f}，应 ≤ 0.04。", "severity": "medium"})
+                issues.append({"time": poses[0].timestamp, "issue": f"身体借力过多，肩膀X轴标准差为 {std_x:.3f}，应 ≤ 0.08。", "severity": "medium"})
 
         if score < 0:
             score = 0
