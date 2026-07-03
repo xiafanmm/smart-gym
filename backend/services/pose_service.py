@@ -29,12 +29,18 @@ _VISIBILITY_THRESHOLD = 0.5
 
 
 def _apply_ema(smoothed: dict, current: dict, alpha: float) -> dict:
-    """对当前帧关键点做指数移动平均平滑，低置信度点保留上一帧值。"""
+    """对当前帧关键点做指数移动平均平滑，低置信度点只冻结坐标。"""
     result = {}
     for name, pt in current.items():
         if pt.visibility < _VISIBILITY_THRESHOLD and name in smoothed:
-            # 置信度太低，沿用上一帧平滑值
-            result[name] = smoothed[name]
+            # 坐标沿用上一帧以减少抖动，但保留当前低置信度，避免前端继续绘制幻觉点。
+            prev = smoothed[name]
+            result[name] = Point(
+                x=prev.x,
+                y=prev.y,
+                z=prev.z,
+                visibility=pt.visibility,
+            )
         elif name in smoothed:
             prev = smoothed[name]
             result[name] = Point(
@@ -94,7 +100,10 @@ def process_video_and_extract_poses(video_path: str, progress_callback=None) -> 
                     if idx > 10 and idx < len(LANDMARK_NAMES):
                         name = LANDMARK_NAMES[idx]
                         vis = getattr(landmark, 'visibility', 1.0)
-                        confidence = vis if vis is not None else 1.0
+                        presence = getattr(landmark, 'presence', 1.0)
+                        visibility = vis if vis is not None else 1.0
+                        presence_score = presence if presence is not None else 1.0
+                        confidence = min(visibility, presence_score)
                         raw_keypoints[name] = Point(
                             x=landmark.x,
                             y=landmark.y,

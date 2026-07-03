@@ -40,6 +40,8 @@ def init_db() -> None:
                 issues_json TEXT NOT NULL DEFAULT '[]',
                 metrics_json TEXT NOT NULL DEFAULT '[]',
                 initial_assessment TEXT NOT NULL DEFAULT '',
+                visual_evidence_json TEXT NOT NULL DEFAULT '[]',
+                visual_assessment TEXT NOT NULL DEFAULT '',
                 detected_action TEXT NOT NULL DEFAULT '',
                 error_message TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
@@ -49,6 +51,8 @@ def init_db() -> None:
             """
         )
         _ensure_column(conn, "analysis_jobs", "user_id", "TEXT NOT NULL DEFAULT 'anonymous'")
+        _ensure_column(conn, "analysis_jobs", "visual_evidence_json", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(conn, "analysis_jobs", "visual_assessment", "TEXT NOT NULL DEFAULT ''")
 
 
 def normalize_user_id(user_id: str | None) -> str:
@@ -135,6 +139,8 @@ def complete_job(
     metrics: list[dict[str, Any]],
     initial_assessment: str,
     detected_action: str,
+    visual_evidence: list[dict[str, Any]] | None = None,
+    visual_assessment: str = "",
 ) -> None:
     poses_payload = [
         pose.model_dump() if hasattr(pose, "model_dump") else pose
@@ -153,6 +159,8 @@ def complete_job(
                 issues_json = ?,
                 metrics_json = ?,
                 initial_assessment = ?,
+                visual_evidence_json = ?,
+                visual_assessment = ?,
                 detected_action = ?,
                 error_message = '',
                 updated_at = ?,
@@ -165,6 +173,8 @@ def complete_job(
                 json.dumps(issues, ensure_ascii=False),
                 json.dumps(metrics, ensure_ascii=False),
                 initial_assessment,
+                json.dumps(visual_evidence or [], ensure_ascii=False),
+                visual_assessment,
                 detected_action,
                 timestamp,
                 timestamp,
@@ -288,6 +298,7 @@ def _row_to_job(row: sqlite3.Row, *, include_poses: bool) -> dict[str, Any]:
     job = dict(row)
     job["issues"] = _loads_json(job.pop("issues_json", "[]"), [])
     job["metrics"] = _loads_json(job.pop("metrics_json", "[]"), [])
+    job["visual_evidence"] = _loads_json(job.pop("visual_evidence_json", "[]"), [])
     poses_json = job.pop("poses_json", "[]")
     job["poses"] = _loads_json(poses_json, []) if include_poses else []
     return job

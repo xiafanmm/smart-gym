@@ -268,6 +268,16 @@ def make_bicep_sequence(*, unstable_shoulders: bool = False) -> list[FramePose]:
     return frames
 
 
+def make_bicep_lean_sequence(*, hip_x: float = 0.0) -> list[FramePose]:
+    frames = make_bicep_sequence()
+    leaned_frames = []
+    for frame in frames:
+        kpts = dict(frame.keypoints)
+        kpts["left_hip"] = point(hip_x, 0.75)
+        leaned_frames.append(FramePose(timestamp=frame.timestamp, keypoints=kpts))
+    return leaned_frames
+
+
 def bicep_angle_frame(
     *,
     timestamp: float,
@@ -435,6 +445,21 @@ def test_bench_press_strategy_flags_asymmetric_elbow_angles():
     assert any("两侧发力不均" in issue["issue"] for issue in issues)
 
 
+def test_bench_press_strategy_ignores_low_confidence_wrist_outlier():
+    frames = make_bench_sequence()
+    noisy_keypoints = dict(frames[6].keypoints)
+    noisy_keypoints["left_wrist"] = point(0.60, 1.50, visibility=0.2)
+    frames[6] = FramePose(timestamp=frames[6].timestamp, keypoints=noisy_keypoints)
+
+    score, issues, metrics = BenchPressStrategy().evaluate(frames)
+
+    elbow_metric = next(m for m in metrics if m["label"] == "最低点肘部角度")
+
+    assert score == 100
+    assert issues == []
+    assert elbow_metric["status"] == "正常"
+
+
 def test_pullup_strategy_passes_when_top_and_bottom_range_are_valid():
     score, issues, metrics = PullUpStrategy().evaluate(make_pullup_sequence())
 
@@ -503,6 +528,28 @@ def test_bicep_curl_strategy_flags_shoulder_swing():
     assert score == 85
     assert stability_metric["status"] == "偏差"
     assert any("身体借力过多" in issue["issue"] for issue in issues)
+
+
+def test_bicep_curl_strategy_flags_static_torso_lean():
+    score, issues, metrics = BicepCurlStrategy().evaluate(make_bicep_lean_sequence())
+
+    torso_metric = next(m for m in metrics if m["label"] == "躯干倾斜角度（P90）")
+
+    assert score == 80
+    assert torso_metric["status"] == "偏差"
+    assert torso_metric["value"] >= 40
+    assert any("躯干前倾" in issue["issue"] for issue in issues)
+
+
+def test_bicep_curl_strategy_allows_mild_static_torso_angle():
+    score, issues, metrics = BicepCurlStrategy().evaluate(make_bicep_lean_sequence(hip_x=0.28))
+
+    torso_metric = next(m for m in metrics if m["label"] == "躯干倾斜角度（P90）")
+
+    assert score == 100
+    assert issues == []
+    assert torso_metric["status"] == "正常"
+    assert 20 <= torso_metric["value"] <= 25
 
 
 def test_bicep_curl_strategy_uses_angle_extremes_instead_of_wrist_height():

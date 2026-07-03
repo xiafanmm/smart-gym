@@ -78,3 +78,23 @@ def test_delete_uploaded_files_only_removes_files_inside_upload_dir(monkeypatch,
     assert deleted_count == 1
     assert not video_file.exists()
     assert outside_file.exists()
+
+
+def test_delete_uploaded_files_removes_keyframe_directory(monkeypatch, tmp_path):
+    upload_dir = tmp_path / "uploads"
+    keyframe_dir = upload_dir / "keyframes" / "video-1"
+    keyframe_dir.mkdir(parents=True)
+    video_file = upload_dir / "video-1.mp4"
+    keyframe_file = keyframe_dir / "issue_0.jpg"
+    video_file.write_bytes(b"video")
+    keyframe_file.write_bytes(b"image")
+
+    monkeypatch.setattr(main, "UPLOAD_DIR", str(upload_dir))
+
+    deleted_count = main.delete_uploaded_files([
+        {"video_id": "video-1", "stored_filename": "video-1.mp4"},
+    ])
+
+    assert deleted_count == 2
+    assert not video_file.exists()
+    assert not keyframe_dir.exists()

@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Tuple
 
@@ -9,6 +10,20 @@ from services.geometry_utils import calculate_angle, is_point_visible
 
 # Initialize the classifier globally (or dependency injection)
 action_classifier = ActionClassifier()
+
+_BICEP_TORSO_LEAN_OK_DEG = 30
+_BICEP_TORSO_LEAN_HIGH_DEG = 40
+
+
+def _is_point_in_frame(point: Point, margin: float = 0.05) -> bool:
+    return (
+        -margin <= point.x <= 1.0 + margin
+        and -margin <= point.y <= 1.0 + margin
+    )
+
+
+def _is_visible_in_frame(point: Point, threshold: float = 0.6) -> bool:
+    return is_point_visible(point, threshold=threshold) and _is_point_in_frame(point)
 
 
 def _estimate_reps(poses: List[FramePose], action_name: str) -> int:
@@ -290,13 +305,43 @@ class BenchPressStrategy(BaseActionStrategy):
         if len(poses) < 10:
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
 
-        bottom_idx = max(range(len(poses)), key=lambda i: poses[i].keypoints.get("left_wrist", type('', (), {'y': -1})()).y)
-        frame = poses[bottom_idx]
+        arm_samples = []
+        for frame in poses:
+            kpts = frame.keypoints
+            sides = []
+            wrist_ys = []
+            for side in ("left", "right"):
+                names = [f"{side}_shoulder", f"{side}_elbow", f"{side}_wrist"]
+                if all(name in kpts and _is_visible_in_frame(kpts[name]) for name in names):
+                    sides.append(side)
+                    wrist_ys.append(kpts[f"{side}_wrist"].y)
+
+            if sides:
+                arm_samples.append({
+                    "frame": frame,
+                    "sides": sides,
+                    "wrist_y": sum(wrist_ys) / len(wrist_ys),
+                })
+
+        if not arm_samples:
+            return 50, [{"time": 0, "issue": "无法清晰捕捉到卧推关键关节（肩/肘/腕）。", "severity": "high"}], []
+
+        bottom_sample = max(arm_samples, key=lambda sample: sample["wrist_y"])
+        frame = bottom_sample["frame"]
         kpts = frame.keypoints
         t = frame.timestamp
 
-        if all(k in kpts for k in ["left_shoulder", "left_elbow", "left_wrist"]):
-            elbow_angle = calculate_angle(kpts["left_shoulder"], kpts["left_elbow"], kpts["left_wrist"])
+        side_angles = []
+        for side in bottom_sample["sides"]:
+            names = [f"{side}_shoulder", f"{side}_elbow", f"{side}_wrist"]
+            side_angles.append((
+                side,
+                calculate_angle(kpts[names[0]], kpts[names[1]], kpts[names[2]]),
+            ))
+
+        if side_angles:
+            primary_side, elbow_angle = min(side_angles, key=lambda item: abs(item[1] - 90))
+            primary_side_label = "左" if primary_side == "left" else "右"
             metrics.append({
                 "label": "最低点肘部角度",
                 "value": int(elbow_angle),
@@ -306,11 +351,16 @@ class BenchPressStrategy(BaseActionStrategy):
             })
             if not (70 <= elbow_angle <= 110):
                 score -= 15
-                issues.append({"time": t, "issue": f"下放深度不对，肘角为 {int(elbow_angle)}°，应在 70°~110° 之间。", "severity": "medium"})
+                issues.append({
+                    "time": t,
+                    "issue": f"下放深度不对，{primary_side_label}侧肘角为 {int(elbow_angle)}°，应在 70°~110° 之间。",
+                    "severity": "medium",
+                })
 
-        if all(k in kpts for k in ["right_shoulder", "right_elbow", "right_wrist", "left_shoulder", "left_elbow", "left_wrist"]):
-            left_angle = calculate_angle(kpts["left_shoulder"], kpts["left_elbow"], kpts["left_wrist"])
-            right_angle = calculate_angle(kpts["right_shoulder"], kpts["right_elbow"], kpts["right_wrist"])
+        angles_by_side = dict(side_angles)
+        if "left" in angles_by_side and "right" in angles_by_side:
+            left_angle = angles_by_side["left"]
+            right_angle = angles_by_side["right"]
             diff = abs(left_angle - right_angle)
             metrics.append({
                 "label": "双侧肘角差",
@@ -429,6 +479,7 @@ class BicepCurlStrategy(BaseActionStrategy):
             return 0, [{"time": 0, "issue": "视频太短或未检测到人体骨架。", "severity": "high"}], []
 
         arm_samples: dict[str, list[dict[str, Any]]] = {"left": [], "right": []}
+        torso_samples = []
         for idx, frame in enumerate(poses):
             kpts = frame.keypoints
             for side in ("left", "right"):
@@ -440,6 +491,24 @@ class BicepCurlStrategy(BaseActionStrategy):
                         "angle": calculate_angle(kpts[names[0]], kpts[names[1]], kpts[names[2]]),
                         "shoulder_x": kpts[names[0]].x,
                     })
+
+                shoulder_name = f"{side}_shoulder"
+                hip_name = f"{side}_hip"
+                if (
+                    shoulder_name in kpts
+                    and hip_name in kpts
+                    and _is_visible_in_frame(kpts[shoulder_name], threshold=0.5)
+                    and _is_visible_in_frame(kpts[hip_name], threshold=0.5)
+                ):
+                    shoulder = kpts[shoulder_name]
+                    hip = kpts[hip_name]
+                    vertical_span = abs(hip.y - shoulder.y)
+                    if vertical_span >= 0.05:
+                        lean_angle = math.degrees(math.atan2(abs(shoulder.x - hip.x), vertical_span))
+                        torso_samples.append({
+                            "time": frame.timestamp,
+                            "angle": lean_angle,
+                        })
 
         visible_sides = [side for side, samples in arm_samples.items() if samples]
         if not visible_sides:
@@ -492,6 +561,28 @@ class BicepCurlStrategy(BaseActionStrategy):
             if std_x > 0.08:
                 score -= 15
                 issues.append({"time": poses[0].timestamp, "issue": f"身体借力过多，肩膀X轴标准差为 {std_x:.3f}，应 ≤ 0.08。", "severity": "medium"})
+
+        if len(torso_samples) >= 5:
+            sorted_torso_samples = sorted(torso_samples, key=lambda sample: sample["angle"])
+            p90_idx = max(0, math.ceil(len(sorted_torso_samples) * 0.9) - 1)
+            torso_sample = sorted_torso_samples[p90_idx]
+            torso_angle = torso_sample["angle"]
+            torso_lean_ok = torso_angle <= _BICEP_TORSO_LEAN_OK_DEG
+            metrics.append({
+                "label": "躯干倾斜角度（P90）",
+                "value": int(torso_angle),
+                "unit": "°",
+                "ideal": f"≤{_BICEP_TORSO_LEAN_OK_DEG}°",
+                "status": "正常" if torso_lean_ok else "偏差"
+            })
+            if not torso_lean_ok:
+                severity = "high" if torso_angle >= _BICEP_TORSO_LEAN_HIGH_DEG else "medium"
+                score -= 20 if severity == "high" else 10
+                issues.append({
+                    "time": torso_sample["time"],
+                    "issue": f"弯举时躯干前倾或后仰偏大，代表性倾斜角约 {int(torso_angle)}°。请收紧核心、保持身体相对直立，避免用腰背摆动借力。",
+                    "severity": severity
+                })
 
         if score < 0:
             score = 0

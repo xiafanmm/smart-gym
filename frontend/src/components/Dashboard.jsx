@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Award, Loader2, Bot, CheckCircle2, AlertCircle, Info, Download } from 'lucide-react';
+import { ArrowLeft, Award, Loader2, Bot, CheckCircle2, AlertCircle, Info, Download, Camera } from 'lucide-react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import VideoPlayer from './VideoPlayer';
 import AICoachChat from './AICoachChat';
 import { downloadMarkdownReport } from '../utils/reportExport';
@@ -43,10 +45,89 @@ const MetricCard = ({ metric }) => {
     );
 };
 
+const severityMeta = (severity) => {
+    if (severity === 'high') return { label: '高风险', className: 'bg-red-500/20 text-red-300 border-red-500/30' };
+    if (severity === 'medium') return { label: '中等缺陷', className: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' };
+    if (severity === 'low') return { label: '建议', className: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+    return { label: '参考帧', className: 'bg-slate-700/60 text-slate-300 border-slate-600' };
+};
+
+const formatSeconds = (value) => {
+    const seconds = Number(value);
+    return Number.isFinite(seconds) ? `${seconds.toFixed(1)}s` : '—';
+};
+
+const MarkdownText = ({ content, className = '' }) => (
+    <div
+        className={`prose prose-invert prose-sm max-w-none break-words prose-p:leading-relaxed prose-p:my-2 prose-strong:text-white prose-headings:mb-2 prose-headings:mt-4 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-a:text-blue-400 ${className}`}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(content || '')) }}
+    />
+);
+
+const VisualEvidencePanel = ({ assessment, evidence, onSeek }) => {
+    const hasAssessment = Boolean(assessment && assessment.trim());
+    const frames = evidence || [];
+
+    if (!hasAssessment && frames.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-6 backdrop-blur">
+            <h3 className="text-base font-semibold mb-4 text-white flex items-center gap-2">
+                <Camera size={18} className="text-cyan-300" />
+                关键帧视觉点评
+            </h3>
+            {hasAssessment && (
+                <MarkdownText content={assessment} className="mb-5 text-slate-200" />
+            )}
+            {frames.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {frames.map((frame) => {
+                        const meta = severityMeta(frame.severity);
+                        return (
+                            <button
+                                type="button"
+                                key={frame.id || `${frame.time}-${frame.image_url}`}
+                                onClick={() => onSeek(frame.time)}
+                                className="group overflow-hidden rounded-xl border border-slate-700 bg-slate-900/60 text-left transition-colors hover:border-cyan-500/50 hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/60"
+                            >
+                                <div className="aspect-video w-full overflow-hidden bg-slate-950">
+                                    <img
+                                        src={frame.image_url}
+                                        alt={`关键帧 ${formatSeconds(frame.time)}`}
+                                        className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
+                                        loading="lazy"
+                                    />
+                                </div>
+                                <div className="flex min-h-[112px] flex-col gap-2 p-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-semibold text-cyan-200">{formatSeconds(frame.time)}</span>
+                                        <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${meta.className}`}>
+                                            {meta.label}
+                                        </span>
+                                    </div>
+                                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-300">
+                                        {frame.issue || '代表性动作画面'}
+                                    </p>
+                                    <span className="mt-auto text-xs font-medium text-slate-500 group-hover:text-cyan-300">
+                                        查看该时刻
+                                    </span>
+                                </div>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
 const Dashboard = () => {
     const { videoId } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
+    const playerRef = useRef(null);
     const [reportData, setReportData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -89,11 +170,17 @@ const Dashboard = () => {
 
     const summaryMetrics = (reportData.metrics || []).filter(m => m.status === '—');
     const keyMetrics = (reportData.metrics || []).filter(m => m.status !== '—');
+    const visualEvidence = reportData.visual_evidence || [];
     const handleBack = () => {
         navigate(location.state?.from || '/history');
     };
     const handleExport = () => {
         downloadMarkdownReport({ videoId, reportData });
+    };
+    const seekVideoTo = (time) => {
+        const seconds = Number(time);
+        if (!Number.isFinite(seconds)) return;
+        playerRef.current?.playMoment(seconds);
     };
 
     return (
@@ -141,13 +228,24 @@ const Dashboard = () => {
                         <Bot size={18} className="text-blue-400" />
                         AI 教练点评
                     </h3>
-                    <p className="text-slate-200 leading-relaxed text-sm">{reportData.initial_assessment}</p>
+                    <MarkdownText content={reportData.initial_assessment} className="text-slate-200" />
                 </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-6">
-                    <VideoPlayer videoUrl={reportData.video_url} poses={reportData.poses} />
+                    <VideoPlayer
+                        ref={playerRef}
+                        videoUrl={reportData.video_url}
+                        poses={reportData.poses}
+                        actionType={reportData.detected_action}
+                    />
+
+                    <VisualEvidencePanel
+                        assessment={reportData.visual_assessment}
+                        evidence={visualEvidence}
+                        onSeek={seekVideoTo}
+                    />
 
                     {/* Score + summary metrics */}
                     <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-6 backdrop-blur">
@@ -198,16 +296,11 @@ const Dashboard = () => {
                                                 {issue.severity === 'high' ? '高风险' : issue.severity === 'medium' ? '中等缺陷' : '建议'}
                                             </span>
                                             <button
-                                                onClick={() => {
-                                                    const vid = document.querySelector('video');
-                                                    if (vid) {
-                                                        vid.currentTime = issue.time;
-                                                        vid.pause();
-                                                    }
-                                                }}
+                                                type="button"
+                                                onClick={() => seekVideoTo(issue.time)}
                                                 className="text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 px-2 py-1 rounded transition-colors"
                                             >
-                                                查看 {issue.time.toFixed(1)}s 画面
+                                                查看 {formatSeconds(issue.time)}
                                             </button>
                                         </div>
                                         <p className="text-sm text-slate-300 mt-1">{issue.issue}</p>

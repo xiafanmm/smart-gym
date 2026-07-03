@@ -1,5 +1,6 @@
 import uuid
 import os
+import shutil
 from pathlib import Path
 from typing import Dict
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException
@@ -109,15 +110,22 @@ def delete_uploaded_files(jobs: list[dict]) -> int:
 
     for job in jobs:
         stored_filename = job.get("stored_filename")
-        if not stored_filename:
+        if stored_filename:
+            file_path = (upload_root / stored_filename).resolve()
+            if upload_root in file_path.parents and file_path.is_file():
+                file_path.unlink()
+                deleted_count += 1
+
+        video_id = job.get("video_id")
+        if not video_id:
             continue
 
-        file_path = (upload_root / stored_filename).resolve()
-        if upload_root not in file_path.parents:
+        keyframe_dir = (upload_root / "keyframes" / str(video_id)).resolve()
+        if upload_root not in keyframe_dir.parents:
             continue
-        if file_path.is_file():
-            file_path.unlink()
-            deleted_count += 1
+        if keyframe_dir.is_dir():
+            deleted_count += sum(1 for path in keyframe_dir.rglob("*") if path.is_file())
+            shutil.rmtree(keyframe_dir)
 
     return deleted_count
 
@@ -136,7 +144,8 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
         score, issues, metrics, detected_action = evaluate_action(poses, action_type=action_type)
 
         # 生成 AI 教练初始点评
-        from services.llm_service import generate_initial_assessment
+        from services.keyframe_service import extract_keyframes
+        from services.llm_service import generate_initial_assessment, generate_visual_assessment
         job_snapshot = {
             "detected_action": detected_action,
             "score": score,
@@ -144,6 +153,14 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
             "metrics": metrics,
         }
         initial_assessment = generate_initial_assessment(job_snapshot)
+        visual_evidence = extract_keyframes(
+            video_id=video_id,
+            video_path=file_path,
+            issues=issues,
+            poses=poses,
+            upload_dir=UPLOAD_DIR,
+        )
+        visual_assessment = generate_visual_assessment(job_snapshot, visual_evidence)
 
         video_url = f"/static/uploads/{os.path.basename(file_path)}"
         complete_job(
@@ -154,6 +171,8 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
             metrics=metrics,
             initial_assessment=initial_assessment,
             detected_action=detected_action,
+            visual_evidence=visual_evidence,
+            visual_assessment=visual_assessment,
         )
 
         if video_id in processing_jobs:
@@ -166,6 +185,8 @@ def process_video_task(video_id: str, file_path: str, action_type: str):
             processing_jobs[video_id]["initial_assessment"] = initial_assessment
             processing_jobs[video_id]["detected_action"] = detected_action
             processing_jobs[video_id]["video_url"] = video_url
+            processing_jobs[video_id]["visual_evidence"] = visual_evidence
+            processing_jobs[video_id]["visual_assessment"] = visual_assessment
             
     except Exception as e:
         error_message = str(e)
@@ -209,7 +230,9 @@ async def upload_video(
         "progress": 0,
         "action_type": action_type,
         "video_url": video_url,
-        "poses": []
+        "poses": [],
+        "visual_evidence": [],
+        "visual_assessment": "",
     }
 
     # 在后台开始处理
@@ -246,6 +269,8 @@ async def get_video_report(video_id: str):
         "issues": job.get("issues", []),
         "metrics": job.get("metrics", []),
         "initial_assessment": job.get("initial_assessment", ""),
+        "visual_evidence": job.get("visual_evidence", []),
+        "visual_assessment": job.get("visual_assessment", ""),
         "detected_action": job.get("detected_action", "Unknown")
     }
 

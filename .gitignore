@@ -19,9 +19,13 @@ backend/uploads/
 backend/data/*.db
 backend/data/*.sqlite
 backend/data/*.sqlite3
+*.db
+*.sqlite
+*.sqlite3
 data/evaluation/manifest.json
 data/evaluation/videos/
 data/evaluation/results/
+data/evaluation/*.zip
 data/evaluation/**/*.mp4
 data/evaluation/**/*.mov
 data/evaluation/**/*.MOV
@@ -29,9 +33,13 @@ data/evaluation/**/*.webm
 *.log
 
 # Frontend dependencies and builds
+node_modules/
+dist/
+coverage/
 frontend/node_modules/
 frontend/dist/
 frontend/vite.log
+backend/package-lock.json
 
 # Local editor and agent state
 .idea/
@@ -42,3 +50,18 @@ frontend/vite.log
 
 # Local reference materials
 docs/references/*.pdf
+
+# Generated reports, submissions, and local scratch artifacts
+outputs/
+tmp/
+defense-thesis/
+docs/report/
+待提交/
+需要交*/
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.pdf
+*.zip
+hello world.py

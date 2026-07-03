@@ -41,6 +41,16 @@ def test_create_update_and_complete_job_round_trip(monkeypatch, tmp_path):
         metrics=[{"label": "髋部深度", "value": "高于膝盖", "status": "不足"}],
         initial_assessment="整体不错，但还可以更深。",
         detected_action="深蹲",
+        visual_evidence=[
+            {
+                "id": "issue_0",
+                "time": 1.2,
+                "image_url": "/static/uploads/keyframes/video-1/issue_0.jpg",
+                "issue": "下蹲深度不足",
+                "severity": "medium",
+            }
+        ],
+        visual_assessment="画面显示最低点控制还可以，指标提示深度不足。",
     )
 
     job = storage_service.get_job("video-1")
@@ -53,6 +63,8 @@ def test_create_update_and_complete_job_round_trip(monkeypatch, tmp_path):
     assert job["detected_action"] == "深蹲"
     assert job["issues"][0]["issue"] == "下蹲深度不足"
     assert job["metrics"][0]["label"] == "髋部深度"
+    assert job["visual_evidence"][0]["id"] == "issue_0"
+    assert job["visual_assessment"] == "画面显示最低点控制还可以，指标提示深度不足。"
     assert job["poses"][0]["timestamp"] == 1.25
 
 
@@ -215,3 +227,5 @@ def test_init_db_migrates_legacy_database_without_user_id(monkeypatch, tmp_path)
         }
 
     assert "user_id" in job_columns
+    assert "visual_evidence_json" in job_columns
+    assert "visual_assessment" in job_columns
